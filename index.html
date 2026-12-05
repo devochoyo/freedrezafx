@@ -300,7 +300,7 @@ function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days=tf=='1W'?730:g<=300?30:S.months*30,key=sym+'|'+tf+'|'+S.months,p=PR(sym);
+async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days0=tf=='1W'?730:g<=300?30:S.months*30,days=R.on?Math.max(days0,Math.ceil((Date.now()/1e3-R.ts)/864e2)+3):days0,key=sym+'|'+tf+'|'+S.months,p=PR(sym);
  $('#sb span').textContent=sym;mbl();
  if(shown!=key){                     /* new pair or timeframe: clear the old pair at once and show saved candles (if any) while the fresh ones download */
   if(shown&&RAW.length)CACHE[shown]=RAW;
@@ -332,9 +332,10 @@ const ser=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wick
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
  $('#bTh i').className='ph ph-'+(L?'sun':'moon')}
-const N=()=>R.on?R.i+1:D.length;
+const N=()=>R.on?Math.min(R.i+1,D.length):D.length;
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
-function view(){if(R.on){R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:N()-140,to:N()+10});heal()}
+function view(){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay start is older than the loaded candles')}
+ if(R.on){if(D.length)R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:N()-140,to:N()+10});heal()}
 /* safety net: if the newest candle is not inside the chart after a load (stale price scale from the previous pair), re-fit the price scale and time range */
 function heal(){[250,1200].forEach(ms=>setTimeout(()=>{if(R.on||!D.length)return;const n=N();if(!n)return;const y=ser.priceToCoordinate(D[n-1].close);
  if(y==null||y<0||y>H){chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:n-140,to:n+10})}},ms))}
@@ -356,10 +357,10 @@ new ResizeObserver(()=>{const r=devicePixelRatio||1;W=cvEl.clientWidth;H=cvEl.cl
 const L_=()=>DR[S.sym]||[];
 const iv=()=>S.tf=='1W'?604800:TF[S.tf];
 /* x pixel -> time; beyond the last candle (or before the first) the time is extrapolated, so shapes can be drawn in the empty space */
-const T=x=>{const n=N();if(!n)return null;const t=ts.coordinateToTime(x);if(t!=null)return t;const lg=ts.coordinateToLogical(x);if(lg==null)return D[n-1].time;return Math.round(lg>=n-1?D[n-1].time+(lg-(n-1))*iv():D[0].time+lg*iv())};
+const T=x=>{const n=N();if(!n||!D[n-1])return null;const t=ts.coordinateToTime(x);if(t!=null)return t;const lg=ts.coordinateToLogical(x);if(lg==null)return D[n-1].time;return Math.round(lg>=n-1?D[n-1].time+(lg-(n-1))*iv():D[0].time+lg*iv())};
 /* the chart library returns 0 for fractional bar positions outside the data, so interpolate between the two whole bars instead */
 const LX=l=>{const a=Math.floor(l),f=l-a,x0=ts.logicalToCoordinate(a);if(!f||x0==null)return x0;const x1=ts.logicalToCoordinate(a+1);return x1==null?null:x0+(x1-x0)*f};
-const X=t=>{const n=N();if(!n)return null;if(t>D[n-1].time)return LX(n-1+(t-D[n-1].time)/iv());if(t<D[0].time)return LX((t-D[0].time)/iv());const i=idxAt(t,n);return i<0?null:ts.timeToCoordinate(D[i].time)},Y=p=>ser.priceToCoordinate(p);
+const X=t=>{const n=N();if(!n||!D[n-1])return null;if(t>D[n-1].time)return LX(n-1+(t-D[n-1].time)/iv());if(t<D[0].time)return LX((t-D[0].time)/iv());const i=idxAt(t,n);return i<0?null:ts.timeToCoordinate(D[i].time)},Y=p=>ser.priceToCoordinate(p);
 const pt=a=>{const x=X(a.t),y=Y(a.p);return x==null||y==null?null:[x,y]};
 const ln=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()};
 function geom(d){const A=pt(d.a),yS=Y(d.sl),yT=Y(d.tp);return A&&yS!=null&&yT!=null?{x:A[0],y:A[1],yS,yT,w:d.w||130}:null}
@@ -449,7 +450,7 @@ cvEl.addEventListener('dblclick',()=>{if(SEL&&SEL.sl==null)$('#fbT').focus()});
 function setTool(t){tool=t||null;if(!t)tmp=null;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==(tool||'')));cvEl.style.cursor=tool||R.pick?'crosshair':''}
 /* ===== REPLAY ===== */
 const R={on:0,i:0,ts:0,play:0,sp:1,pick:0,tm:null};
-function rpStart(i){R.on=1;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();ts.scrollToRealTime()}
+function rpStart(i){if(!D[i])return;R.on=1;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();ts.scrollToRealTime()}
 const rpT=()=>$('#rpt').textContent=new Date(R.ts*1e3).toISOString().slice(0,16).replace('T',' ')+' UTC';
 function rpStep(n){const j=R.i+n;if(j<0||j>=D.length){if(R.play)rpPlay();return}R.i=j;R.ts=D[j].time;
  if(n>0){ser.update(D[j]);resolve(D[j])}else ser.setData(D.slice(0,j+1));hdr();rpT()}
