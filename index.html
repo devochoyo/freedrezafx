@@ -344,7 +344,7 @@ setInterval(()=>{$('#clock').textContent=new Date().toISOString().slice(0,19).re
  const e=$('#cd'),l=D[D.length-1];if(!e||!l||R.on||S.tf=='1W')return;const g=TF[S.tf],left=l.time+g-Date.now()/1e3;
  e.textContent=left>0?'⏱ '+[left/3600|0,left%3600/60|0,left%60|0].map((v,i)=>i?String(v).padStart(2,'0'):v).join(':'):(-left>g?'· Market closed':'')},1e3);
 /* ===== DRAWINGS + POSITIONS ===== */
-const cvEl=$('#cv'),ov=$('#ovl'),ctx=ov.getContext('2d');let W=0,H=0,tool=null,tmp=null,SEL=null,drag=null,down=null;
+const cvEl=$('#cv'),ov=$('#ovl');let ctx=ov.getContext('2d'),W=0,H=0,tool=null,tmp=null,SEL=null,drag=null,down=null;
 const hs={u:[],r:[]};
 /* lock chart pan/zoom while a finger or mouse is pressed for drawing or dragging a shape */
 const LK=on=>{const v=!on;chart.applyOptions({handleScroll:{mouseWheel:v,pressedMouseMove:v,horzTouchDrag:false,vertTouchDrag:v},handleScale:{mouseWheel:v,pinch:v,axisPressedMouseMove:v,axisDoubleClickReset:v}})};
@@ -381,7 +381,13 @@ function fbUpd(){const d=SEL,b=$('#fb');let a=null;
  b.style.display='flex';const w=b.offsetWidth;b.style.left=Math.max(4,Math.min(W-w-4,a[0]-w/2))+'px';b.style.top=Math.max(34,a[1]-46)+'px';
  if(fbSel!==d){fbSel=d;const P_=d.sl!=null;$('#fbC').value=/^#[0-9a-f]{6}$/i.test(d.col||'')?d.col:'#2962ff';$('#fbW').value=d.lw||2;$('#fbT').value=d.text||'';$('#fbT').style.display=$('#fbC').style.display=$('#fbW').style.display=P_?'none':''}
  $('#fbL i').className='ph ph-lock'+(d.lock?'':'-open')}
-(function loop(){requestAnimationFrame(loop);stepPan();ctx.clearRect(0,0,W,H);fbUpd();if(S.hide||!D.length)return;L_().concat(tmp?[tmp]:[]).forEach(shape)})();
+/* drawings are painted by the chart itself (a series primitive), inside the chart's own render pass, so they always move in perfect step with the candles and price scale */
+let rq=null,sig='';
+ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
+ paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
+  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape)}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+(function loop(){requestAnimationFrame(loop);stepPan();
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,R.on]);if(g!==sig){sig=g;if(rq)rq()}fbUpd()})();
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
  const A=pt(d.a),B=pt(d.b);if(!A||!B)return false;
@@ -477,7 +483,7 @@ $('#rpf').onclick=()=>rpStep(1);$('#rpb').onclick=()=>rpStep(-1);$('#rpp').oncli
 $('#rps').onchange=e=>{R.sp=+e.target.value;if(R.play){rpPlay();rpPlay()}};
 function fs(){const on=document.body.classList.toggle('fs');$('#bFs i').className='ph ph-corners-'+(on?'in':'out');try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}}
 $('#bFs').onclick=$('#xfs').onclick=fs;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.body.classList.remove('fs');$('#bFs i').className='ph ph-corners-out'}});
-$('#bCam').onclick=()=>{try{const c=chart.takeScreenshot();c.getContext('2d').drawImage(ov,0,0,c.width,c.height);c.toBlob(b=>dl(`DrezaFx-${S.sym}-${S.tf}.png`,b))}catch(e){toast('Screenshot failed')}};
+$('#bCam').onclick=()=>{try{const c=chart.takeScreenshot();c.toBlob(b=>dl(`DrezaFx-${S.sym}-${S.tf}.png`,b))}catch(e){toast('Screenshot failed')}};
 /* Add Symbol modal */
 let cat='All';
 function rM(){const q=$('#q').value.trim().toUpperCase();$$('#chips .b').forEach(b=>b.classList.toggle('on',b.dataset.c==cat));
