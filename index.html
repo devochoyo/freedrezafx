@@ -288,7 +288,7 @@ function ready(){load().then(wlr);
   const miss=Object.keys(CAT).filter(k=>!AV.has(CAT[k].d));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
 /* download candles for one pair; if an older page fails we keep what we already have */
 async function hist(sym,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
- for(let i=0;i<14;i++){if(my!=tok)return out;let r;
+ for(let i=0;i<40;i++){if(my!=tok)return out;let r;
   try{r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count:5000},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
   out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
@@ -300,7 +300,7 @@ function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days0=tf=='1W'?730:g<=300?30:S.months*30,days=R.on?Math.max(days0,Math.ceil((Date.now()/1e3-R.ts)/864e2)+3):days0,key=sym+'|'+tf+'|'+S.months,p=PR(sym);
+async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days0=tf=='1W'?730:g<=300?30:S.months*30,old=(DR[sym]||[]).reduce((m,d)=>Math.min(m,d.a.t,d.b?d.b.t:m),1e12),days=Math.max(days0,R.on?Math.ceil((Date.now()/1e3-R.ts)/864e2)+3:0,old<1e12?Math.ceil((Date.now()/1e3-old)/864e2)+2:0),key=sym+'|'+tf+'|'+S.months,p=PR(sym);
  $('#sb span').textContent=sym;mbl();
  if(shown!=key){                     /* new pair or timeframe: clear the old pair at once and show saved candles (if any) while the fresh ones download */
   if(shown&&RAW.length)CACHE[shown]=RAW;
