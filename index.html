@@ -97,6 +97,37 @@ body.fs #app{height:100dvh}body.fs #cv{grid-column:1/4;grid-row:1/4}body.fs #xfs
 #rp{top:26px;right:60px}#xfs{right:60px}
 .pane{max-height:92vh;padding:12px}#modal{padding:3vh 12px}.mod{max-height:92vh;padding:14px}
 }
+/* sign-in / register screen */
+#splash,#auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+#auth{display:none}
+.spl{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.spl img,.acard img{width:60px;height:60px;border-radius:14px}
+.spin{width:22px;height:22px;border:3px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.acard{width:min(380px,100%);margin:auto;text-align:center;padding:calc(10px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom)}
+.acard h1{font-size:28px;font-weight:700;margin:12px 0 4px}.acard h1 span{color:var(--ac)}
+.acard>p{margin-bottom:22px}
+.atabs{display:flex;background:var(--pn);border-radius:10px;padding:4px;margin-bottom:16px}
+.atabs button{flex:1;height:38px;border-radius:7px;font-weight:600;color:var(--mu)}
+.atabs button.on{background:var(--bg);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#aform{display:flex;flex-direction:column;gap:12px;text-align:left}
+#aform label{display:flex;flex-direction:column;gap:6px;color:var(--mu);font-size:12px}
+#aform input{height:46px;font-size:16px;width:100%}
+.pw{position:relative}.pw input{padding-right:46px}
+.pw button{position:absolute;right:0;top:0;width:46px;height:46px;display:grid;place-items:center;color:var(--mu)}
+#aHint{font-size:12px;margin-top:-4px}
+#aErr,#aOk{display:none;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.4}
+#aErr{background:#f6465d22;color:var(--dn);border:1px solid #f6465d55}
+#aOk{background:#10b98122;color:var(--ac);border:1px solid #10b98155}
+.pri{height:46px;border-radius:10px;background:var(--ac);color:#fff;font-weight:700;font-size:15px}
+.pri:disabled,.gbtn:disabled{opacity:.6;cursor:wait}
+.lnk{align-self:center;color:var(--mu);font-size:13px;text-decoration:underline;padding:4px}
+.or{display:flex;align-items:center;gap:12px;color:var(--mu);margin:16px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--bd)}
+.gbtn{width:100%;height:46px;border-radius:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px}
+.gbtn svg{width:20px;height:20px}
+/* chart loading message */
+#ld{display:none;position:absolute;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;color:var(--mu);font-size:14px;text-align:center;padding:0 20px}
+#ld .b{pointer-events:auto;border:1px solid var(--bd);background:var(--pn);color:var(--tx)}
 </style></head>
 <body class="t-ch">
 <div id="app">
@@ -128,6 +159,7 @@ body.fs #app{height:100dvh}body.fs #cv{grid-column:1/4;grid-row:1/4}body.fs #xfs
  <main id="cv">
   <div id="ch"></div><canvas id="ovl"></canvas>
   <div id="hdr"></div>
+  <div id="ld"><div class="spin" id="ldS"></div><span id="ldT"></span><button class="b" id="ldB">Retry</button></div>
   <div id="wm"><i class="ph ph-chart-line-up"></i>Dreza<span>Fx</span></div>
   <div id="rp"><button class="b" id="rpb" aria-label="Step back"><i class="ph ph-skip-back"></i></button>
    <button class="b" id="rpp" aria-label="Play/pause"><i class="ph ph-play"></i></button>
@@ -149,6 +181,8 @@ body.fs #app{height:100dvh}body.fs #cv{grid-column:1/4;grid-row:1/4}body.fs #xfs
 </nav>
 <section class="pane" id="tr"><h3><span>Trade log</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3><div id="trb"></div></section>
 <section class="pane" id="st"><h3><span>Settings</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3>
+ <div class="set"><span>Account</span><span id="acEmail">Not signed in</span><button class="b" id="acOut" style="border:1px solid var(--bd)">Sign out</button></div>
+ <div class="set"><span>Cloud sync</span><span id="acSync">Not set up</span></div>
  <div class="set"><span>Theme</span><button class="b" id="stTh" style="border:1px solid var(--bd)">Toggle dark / light</button></div>
  <div class="set"><span>Deriv App ID</span><input id="stApp" placeholder="1089 (default)"></div>
  <div class="set"><span>Data window</span><select id="stMo"><option value="6">6 months</option><option value="12">12 months</option></select></div>
@@ -161,8 +195,27 @@ body.fs #app{height:100dvh}body.fs #cv{grid-column:1/4;grid-row:1/4}body.fs #xfs
  <div id="rows"></div></div></div>
 <div id="sheet"></div>
 <div id="toast" role="status"></div>
+<div id="splash"><div class="spl"><img src="assets/icon-192.png" alt=""><div class="spin" id="splS"></div><p class="mu" id="splT">Loading…</p><button class="b" id="splB" style="display:none;border:1px solid var(--bd)">Try again</button></div></div>
+<div id="auth"><div class="acard">
+ <img src="assets/icon-192.png" alt=""><h1>Dreza<span>Fx</span></h1><p class="mu">Ad-free charting, replay and journal</p>
+ <div class="atabs"><button type="button" id="tIn" class="on">Sign in</button><button type="button" id="tUp">Create account</button></div>
+ <form id="aform" novalidate>
+  <label>Email<input id="aEm" type="email" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"></label>
+  <label>Password<div class="pw"><input id="aPw" type="password" autocomplete="current-password" placeholder="Password"><button type="button" id="aEye" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+  <div id="aHint" class="mu" style="display:none">At least 6 characters</div>
+  <div id="aErr" role="alert"></div><div id="aOk" role="status"></div>
+  <button class="pri" id="aGo" type="submit">Sign in</button>
+  <button type="button" class="lnk" id="aFg">Forgot password?</button>
+ </form>
+ <div class="or">or</div>
+ <button class="gbtn" id="aGg" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+</div></div>
 <script>
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+try{if(JSON.parse(localStorage.getItem('dzfx.s')).theme=='light')document.body.classList.add('light')}catch(e){}
+/* ===== START-UP: the app only starts once the chart library AND the sign-in check are both ready ===== */
+(function(){const need={};
+ window.__ready=k=>{need[k]=1;if(need.lib&&need.user&&!window.__on){window.__on=1;document.getElementById('splash').style.display='none';document.getElementById('auth').style.display='none';window.__boot()}}})();
 window.__boot=()=>{'use strict';
 /* ===== CONFIG ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -175,48 +228,94 @@ CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:
 const PR=s=>s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
 const PIP=s=>s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 /* ===== STORE ===== */
-const ls={g:(k,d)=>{try{const v=localStorage.getItem('dzfx.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},s:(k,v)=>{try{localStorage.setItem('dzfx.'+k,JSON.stringify(v))}catch(e){}}};
-let S=Object.assign({sym:'EURUSD',tf:'4h',theme:'dark',wl:['EURUSD','GBPUSD','USDJPY','AUDUSD','XAUUSD','BTCUSD'],app:'',months:6,hide:0},ls.g('s',{}));
+const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;      // the signed-in user (null = cloud sync not set up yet)
+const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';                        // every account keeps its own copy on the device
+const rawGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+if(cloud&&rawGet('dzfx.moved')==null){        /* the first account on this device takes over what was saved before sign-in existed */
+ ['s','dr','tr'].forEach(k=>{const v=rawGet('dzfx.'+k);if(v!=null&&rawGet(UP+k)==null)try{localStorage.setItem(UP+k,v)}catch(e){}});
+ try{localStorage.setItem('dzfx.moved','1')}catch(e){}}
+const ls={g:(k,d)=>{try{const v=localStorage.getItem(UP+k);return v==null?d:JSON.parse(v)}catch(e){return d}},s:(k,v)=>{try{localStorage.setItem(UP+k,JSON.stringify(v))}catch(e){}}};
+const DEF={sym:'EURUSD',tf:'4h',theme:'dark',wl:['EURUSD','GBPUSD','USDJPY','AUDUSD','XAUUSD','BTCUSD'],app:'',months:6,hide:0};
+let S=Object.assign({},DEF,{wl:DEF.wl.slice()},ls.g('s',{}));
 let DR=ls.g('dr',{}),TR=ls.g('tr',[]);
-if(!CAT[S.sym])S.sym='EURUSD';S.wl=S.wl.filter(s=>CAT[s]);
-const save=()=>{ls.s('s',S);ls.s('dr',DR);ls.s('tr',TR)};
+if(cloud){const c=cloud.data||{};if(c.s)Object.assign(S,c.s);if(c.dr)DR=c.dr;if(c.tr)TR=c.tr}   // what is saved in the cloud wins
+if(!CAT[S.sym])S.sym='EURUSD';if(!Array.isArray(S.wl))S.wl=DEF.wl.slice();S.wl=S.wl.filter(s=>CAT[s]);
+/* only these settings follow you between devices (the pair and timeframe you are looking at stay per device) */
+const cloudS=()=>({theme:S.theme,wl:S.wl,months:S.months});
+const save=()=>{ls.s('s',S);ls.s('dr',DR);ls.s('tr',TR);if(cloud){cloud.save('s',cloudS());cloud.save('dr',DR);cloud.save('tr',TR)}};
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)};
 let cp=null;const confirm2=(m,fn)=>{if(cp==m){cp=null;fn()}else{cp=m;toast(m+' — click again to confirm');setTimeout(()=>cp=null,3500)}};
 const mq=matchMedia('(max-width:767px) and (orientation:portrait)'),isMob=()=>mq.matches;
 const dl=(n,b)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)};
 /* ===== DERIV (data client) ===== */
-let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={};
+let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={},lastMsg=0,retryT=0,loading=0,wlBusy=0,shown='';
+const CACHE={};            // candles already loaded in this visit: switching back to a pair shows them straight away
 const dot=c=>$('#dot').style.background=c;
-const send=o=>new Promise((res,rej)=>{if(!ok)return rej({message:'Offline'});const id=rid++;o.req_id=id;pend[id]=[res,rej];ws.send(JSON.stringify(o))});
-function conn(){opened=0;try{ws=new WebSocket(ep?EP[1]+(S.app||1089):EP[0])}catch(e){return retry()}const w=ws;setTimeout(()=>{if(w==ws&&!opened)try{w.close()}catch(e){}},4e3);
- ws.onopen=()=>{ok=opened=1;bo=1e3;dot('#26a69a');ready()};
- ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.ohlc)live(m.ohlc);const p=pend[m.req_id];if(p){delete pend[m.req_id];m.error?p[1](m.error):p[0](m)}};
- ws.onclose=()=>{ok=0;dot('#f59e0b');Object.values(pend).forEach(p=>p[1]({message:'Disconnected'}));pend={};if(!opened)ep=1-ep;retry()};
- ws.onerror=()=>{}}
-function retry(){setTimeout(conn,Math.min(bo,5e3));bo=Math.min(bo*2,3e4);if(bo>8e3)dot('#f6465d')}
-setInterval(()=>{if(ok)ws.send('{"ping":1}')},3e4);
-async function ready(){try{const r=await send({active_symbols:'brief',product_type:'basic'});AV=new Set(r.active_symbols.map(x=>x.symbol));
-  const miss=Object.keys(CAT).filter(k=>!AV.has(CAT[k].d));if(miss.length)toast('Not available on Deriv: '+miss.join(', '))}catch(e){AV=null}
- load();wlr()}
-async function hist(g,days){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
- for(let i=0;i<14;i++){const r=await send({ticks_history:CAT[S.sym].d,style:'candles',granularity:g,end,count:5000});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const failAll=m=>{Object.values(pend).forEach(p=>p[1]({message:m}));pend={}};
+/* every request has a time limit, so a frozen connection can never leave the chart waiting forever */
+const send=(o,limit=12e3)=>new Promise((res,rej)=>{if(!ok)return rej({message:'Offline'});const id=rid++;o.req_id=id;
+ const timer=setTimeout(()=>{if(pend[id]){delete pend[id];rej({message:'Timed out'});reconnect()}},limit);
+ pend[id]=[v=>{clearTimeout(timer);res(v)},e=>{clearTimeout(timer);rej(e)}];
+ try{ws.send(JSON.stringify(o))}catch(e){clearTimeout(timer);delete pend[id];rej({message:'Offline'})}});
+function conn(){clearTimeout(retryT);opened=0;let w;try{w=ws=new WebSocket(ep?EP[1]+(S.app||1089):EP[0])}catch(e){return retry()}
+ setTimeout(()=>{if(w==ws&&!opened)try{w.close()}catch(e){}},4e3);
+ w.onopen=()=>{ok=opened=1;bo=1e3;lastMsg=Date.now();dot('#26a69a');ready()};
+ w.onmessage=e=>{lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.ohlc)live(m.ohlc);const p=pend[m.req_id];if(p){delete pend[m.req_id];m.error?p[1](m.error):p[0](m)}};
+ w.onclose=()=>{if(w!=ws)return;ok=0;dot('#f59e0b');failAll('Disconnected');if(!opened)ep=1-ep;retry()};
+ w.onerror=()=>{}}
+function retry(){clearTimeout(retryT);retryT=setTimeout(conn,Math.min(bo,5e3));bo=Math.min(bo*2,3e4);if(bo>8e3)dot('#f6465d')}
+/* throw the old connection away and open a fresh one (used when it froze, or when the phone wakes up) */
+function reconnect(){const w=ws;ws=null;if(w){w.onopen=w.onmessage=w.onclose=w.onerror=null;try{w.close()}catch(e){}}ok=0;dot('#f59e0b');failAll('Disconnected');bo=1e3;conn()}
+/* keep-alive: ask for a reply every 15 seconds; if nothing at all has arrived for 40 seconds the connection is dead, so replace it */
+setInterval(()=>{if(ok)try{ws.send('{"ping":1}')}catch(e){}},15e3);
+setInterval(()=>{if(ok&&Date.now()-lastMsg>40e3)reconnect()},5e3);
+/* coming back to the app (or the internet coming back): the old connection is probably frozen, so start a fresh one */
+let hidAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}
+ if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load()});
+addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
+const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
+function ready(){load().then(wlr);
+ send({active_symbols:'brief',product_type:'basic'}).then(r=>{const first=!AV;AV=new Set(r.active_symbols.map(x=>x.symbol));
+  const miss=Object.keys(CAT).filter(k=>!AV.has(CAT[k].d));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
+/* download candles for one pair; if an older page fails we keep what we already have */
+async function hist(sym,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
+ for(let i=0;i<14;i++){if(my!=tok)return out;let r;
+  try{r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count:5000},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
   out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return out}
 function agg(a){const o=[];a.forEach(c=>{const w=c.time-c.time%864e2-((new Date(c.time*1e3).getUTCDay()+6)%7)*864e2,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push({time:w,open:c.open,high:c.high,low:c.low,close:c.close})});return o}
 function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
-async function load(){const my=++tok;$('#sb span').textContent=S.sym;mbl();
- try{const g=TF[S.tf],days=S.tf=='1W'?730:g<=300?30:S.months*30,raw=await hist(g,days);if(my!=tok)return;
-  RAW=raw;D=S.tf=='1W'?agg(RAW):RAW;const p=PR(S.sym);ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});
-  view();hdr();send({forget_all:'candles'}).catch(()=>{});
-  send({ticks_history:CAT[S.sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{})}
- catch(e){if(my==tok)toast((e&&e.message)||'Load failed')}}
-function live(o){if(o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
+/* the message in the middle of the chart: "Loading…", or an error with a Retry button */
+function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
+$('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
+async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days=tf=='1W'?730:g<=300?30:S.months*30,key=sym+'|'+tf+'|'+S.months,p=PR(sym);
+ $('#sb span').textContent=sym;mbl();
+ if(shown!=key){                     /* new pair or timeframe: clear the old pair at once and show saved candles (if any) while the fresh ones download */
+  if(shown&&RAW.length)CACHE[shown]=RAW;
+  RAW=CACHE[key]||[];D=tf=='1W'?agg(RAW):RAW;shown=key;ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});view();hdr()}
+ const had=D.length>0;loading=1;setLd(had?'':'Loading '+sym+'…');
+ for(let n=0;n<4;n++){
+  try{const raw=await hist(sym,g,days,my);if(my!=tok)return;
+   if(!raw.length)throw{message:'No data for '+sym+' '+tf};
+   RAW=raw;CACHE[key]=raw;D=tf=='1W'?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
+   if(had&&!R.on)ser.setData(D);else view();
+   hdr();setLd('');loading=0;
+   send({forget_all:'candles'}).catch(()=>{});
+   send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
+  catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
+ loading=0;const m="Couldn't load "+sym+' '+tf;if(had)toast(m+' — showing saved candles');else setLd(m,1)}
+function live(o){if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
  if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
  D=S.tf=='1W'?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=c.close;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
-async function wlr(){for(const s of S.wl){try{const r=await send({ticks_history:CAT[s].d,style:'candles',granularity:86400,end:'latest',count:2}),c=r.candles;
- if(c&&c.length)Q[s]={p:+c[c.length-1].close,pc:c.length>1?+c[0].close:+c[0].open};rWL()}catch(e){}}}
+async function wlr(){if(wlBusy)return;wlBusy=1;
+ try{for(const s of S.wl){while(loading&&ok)await wait(400);if(!ok)break;
+  try{const r=await send({ticks_history:CAT[s].d,style:'candles',granularity:86400,end:'latest',count:2}),c=r.candles;
+   if(c&&c.length)Q[s]={p:+c[c.length-1].close,pc:c.length>1?+c[0].close:+c[0].open};rWL()}catch(e){}}}
+ finally{wlBusy=0}}
 setInterval(wlr,6e4);
 /* ===== CHART ===== */
 const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:8}});
@@ -399,8 +498,10 @@ $('#stApp').onchange=e=>{S.app=e.target.value.trim();save();ok&&ws.close()};
 $('#stMo').onchange=e=>{S.months=+e.target.value;save();load()};
 $('#stEx').onclick=()=>dl('drezafx-backup.json',new Blob([JSON.stringify({s:S,dr:DR,tr:TR})],{type:'application/json'}));
 $('#stIm').onclick=()=>$('#imp').click();
-$('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);S=Object.assign(S,o.s);DR=o.dr||{};TR=o.tr||[];save();location.reload()}catch(x){toast('Invalid backup file')}})};
-$('#stCl').onclick=()=>confirm2('Clear all data',()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('dzfx.')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()});
+const saved=()=>cloud?cloud.flush():Promise.resolve();      // make sure the cloud has the latest before the page reloads
+$('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);S=Object.assign(S,o.s);DR=o.dr||{};TR=o.tr||[];save();saved().then(()=>location.reload())}catch(x){toast('Invalid backup file')}})};
+$('#stCl').onclick=()=>confirm2('Clear all data',()=>{DR={};TR=[];S=Object.assign({},DEF,{wl:DEF.wl.slice()});save();
+ saved().then(()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('dzfx.')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()})});
 /* ===== MOBILE / KEYBOARD ===== */
 addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){if(e.key=='Escape')closeM();return}
  const m=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
@@ -421,6 +522,18 @@ $('#mbS').onclick=e=>{e.stopPropagation();sh(Object.keys(TF).map(t=>`<button cla
 $('#mbM').onclick=e=>{e.stopPropagation();sh('<button class="b" data-a="th">Theme</button><button class="b" data-a="fs">Fullscreen</button><button class="b" data-a="cam">Screenshot</button><button class="b" data-a="tr">Trade log</button><button class="b" data-a="st">Settings</button>')};
 $('#mbD').onclick=()=>{const on=document.body.classList.toggle('tools');$('#mbD').classList.toggle('on',on);if(!on)setTool(null)};
 $('#mbR').onclick=()=>$('#bRp').click();
+/* ===== CLOUD SYNC ===== */
+if(cloud){$('#acEmail').textContent=cloud.email||'Signed in';$('#acSync').textContent='Synced';cloud.onStatus=t=>$('#acSync').textContent=t;
+ $('#acOut').onclick=()=>cloud.flush().then(()=>cloud.out()).then(()=>location.reload());
+ /* another device changed something: update this screen straight away */
+ cloud.listen({
+  s:o=>{const wl0=S.wl.join();if(o.theme)S.theme=o.theme;if(Array.isArray(o.wl))S.wl=o.wl.filter(x=>CAT[x]);
+   if(o.months&&o.months!=S.months){S.months=o.months;$('#stMo').value=S.months;load()}
+   ls.s('s',S);theme();rWL();if(S.wl.join()!=wl0)wlr()},
+  dr:o=>{DR=o;SEL=null;hs.u=[];hs.r=[];ls.s('dr',DR)},
+  tr:o=>{TR=o;ls.s('tr',TR);if(document.body.classList.contains('t-tr'))rTR()}});
+ save()}                                   // the first time: sends anything that is only on this device
+else{$('#acSync').textContent='Off (Firebase not set up)';$('#acOut').style.display='none'}
 sheet.onclick=e=>{const b=e.target.closest('button');if(!b)return;shX();if(b.dataset.tf)return setTf(b.dataset.tf);
  ({sym:openM,th:toggleTheme,fs:fs,cam:()=>$('#bCam').click(),tr:()=>tab('tr'),st:()=>tab('st')})[b.dataset.a]()};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sheet,#mbS,#mbM'))shX()});
@@ -428,8 +541,43 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sheet,#mbS,#m
 mq.onchange=()=>{shX();document.body.classList.remove('tools');$('#mbD').classList.remove('on');setTool(null);tab('ch')};
 conn();
 };
+/* ===== LOGIN SCREEN ===== */
+(function(){const $=s=>document.getElementById(s);let mode='in',busy=0;
+ const MSG={'auth/invalid-email':"That email address doesn't look right.",'auth/missing-password':'Enter your password.',
+  'auth/user-not-found':'No account with that email. Tap Create account.','auth/wrong-password':'Wrong password. Try again or reset it.',
+  'auth/invalid-credential':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Tap Sign in.',
+  'auth/weak-password':'Password must be at least 6 characters.','auth/too-many-requests':'Too many attempts. Wait a few minutes and try again.',
+  'auth/network-request-failed':'No internet connection. Check your network and try again.','auth/popup-closed-by-user':'','auth/cancelled-popup-request':'',
+  'auth/unauthorized-domain':'This website address is not allowed in Firebase yet (Authentication > Settings > Authorized domains).',
+  'auth/operation-not-allowed':'This sign-in method is not turned on in Firebase yet.','auth/user-disabled':'This account has been disabled.'};
+ const err=t=>{const e=$('aErr');e.textContent=t||'';e.style.display=t?'block':'none';if(t)$('aOk').style.display='none'};
+ const good=t=>{const e=$('aOk');e.textContent=t||'';e.style.display=t?'block':'none';if(t)$('aErr').style.display='none'};
+ const lock=on=>{busy=on;$('aGo').disabled=$('aGg').disabled=on};
+ const why=x=>{const m=MSG[x&&x.code];return m!=null?m:'Something went wrong ('+((x&&(x.code||x.message))||'unknown')+')'};
+ function setMode(m){mode=m;err('');good('');$('tIn').classList.toggle('on',m=='in');$('tUp').classList.toggle('on',m=='up');
+  $('aGo').textContent=m=='in'?'Sign in':'Create account';$('aHint').style.display=m=='up'?'':'none';$('aFg').style.display=m=='in'?'':'none';
+  $('aPw').autocomplete=m=='in'?'current-password':'new-password'}
+ $('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
+ $('aEye').onclick=()=>{const p=$('aPw'),show=p.type=='password';p.type=show?'text':'password';$('aEye').style.color=show?'var(--ac)':''};
+ $('aform').onsubmit=async e=>{e.preventDefault();if(busy)return;const em=$('aEm').value.trim(),pw=$('aPw').value;
+  if(!em||!pw){err('Enter your email and password.');return}
+  if(mode=='up'&&pw.length<6){err('Password must be at least 6 characters.');return}
+  err('');lock(1);try{await (mode=='in'?window.CLOUD.signIn(em,pw):window.CLOUD.register(em,pw))}catch(x){err(why(x));lock(0)}};
+ $('aGg').onclick=async()=>{if(busy)return;err('');lock(1);try{await window.CLOUD.google()}catch(x){err(why(x));lock(0)}};
+ $('aFg').onclick=async()=>{const em=$('aEm').value.trim();if(!em){err('Type your email above first, then tap Forgot password.');return}
+  try{await window.CLOUD.reset(em);good('If an account exists for '+em+', a reset link is on its way. Check your inbox and spam folder.')}catch(x){err(why(x))}};
+ const splashFail=()=>{$('splS').style.display='none';$('splT').textContent="Can't reach the sign-in service. Check your internet connection.";$('splB').style.display='';$('splB').onclick=()=>location.reload()};
+ /* load cloud.js; a missing/placeholder config.js means "no cloud": the app then runs on this device only */
+ import('./cloud.js').then(m=>{const c=m.default;
+  if(!c.configured){window.CLOUD=null;console.warn('DrezaFx: Firebase is not set up yet, see config.js');return window.__ready('user')}
+  window.CLOUD=c;let started=0;
+  c.onAuth(async u=>{if(started)return;
+   if(!u){await c.redirectDone;$('splash').style.display='none';$('auth').style.display='flex';lock(0);if(c.lastError){err(why(c.lastError));c.lastError=null}return}
+   started=1;await c.load();window.__ready('user')})
+ }).catch(splashFail);
+})();
 (function(){const P='npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',U=['https://cdn.jsdelivr.net/'+P,'https://fastly.jsdelivr.net/'+P,'https://gcore.jsdelivr.net/'+P,'https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js'];let i=0;
-(function next(){if(window.LightweightCharts)return window.__boot();
+(function next(){if(window.LightweightCharts)return window.__ready('lib');
  if(i>=U.length){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:grid;place-items:center;background:#131722;color:#fff;z-index:99;text-align:center;padding:20px;font:600 15px sans-serif">Could not load the chart library.<br>Check your internet connection, then reload.</div>');return}
  const t=document.createElement('script');t.src=U[i++];t.onload=next;t.onerror=next;document.head.appendChild(t)})()})();
 </script></body></html>
