@@ -291,7 +291,9 @@ async function hist(sym,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[
  for(let i=0;i<14;i++){if(my!=tok)return out;let r;
   try{r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count:5000},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
-  out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return out}
+  out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
+/* sorted oldest to newest, one candle per time */
+function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 function agg(a){const o=[];a.forEach(c=>{const w=c.time-c.time%864e2-((new Date(c.time*1e3).getUTCDay()+6)%7)*864e2,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push({time:w,open:c.open,high:c.high,low:c.low,close:c.close})});return o}
 function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
@@ -355,7 +357,9 @@ const L_=()=>DR[S.sym]||[];
 const iv=()=>S.tf=='1W'?604800:TF[S.tf];
 /* x pixel -> time; beyond the last candle (or before the first) the time is extrapolated, so shapes can be drawn in the empty space */
 const T=x=>{const n=N();if(!n)return null;const t=ts.coordinateToTime(x);if(t!=null)return t;const lg=ts.coordinateToLogical(x);if(lg==null)return D[n-1].time;return Math.round(lg>=n-1?D[n-1].time+(lg-(n-1))*iv():D[0].time+lg*iv())};
-const X=t=>{const n=N();if(!n)return null;if(t>D[n-1].time)return ts.logicalToCoordinate(n-1+(t-D[n-1].time)/iv());if(t<D[0].time)return ts.logicalToCoordinate((t-D[0].time)/iv());const i=idxAt(t,n);return i<0?null:ts.timeToCoordinate(D[i].time)},Y=p=>ser.priceToCoordinate(p);
+/* the chart library returns 0 for fractional bar positions outside the data, so interpolate between the two whole bars instead */
+const LX=l=>{const a=Math.floor(l),f=l-a,x0=ts.logicalToCoordinate(a);if(!f||x0==null)return x0;const x1=ts.logicalToCoordinate(a+1);return x1==null?null:x0+(x1-x0)*f};
+const X=t=>{const n=N();if(!n)return null;if(t>D[n-1].time)return LX(n-1+(t-D[n-1].time)/iv());if(t<D[0].time)return LX((t-D[0].time)/iv());const i=idxAt(t,n);return i<0?null:ts.timeToCoordinate(D[i].time)},Y=p=>ser.priceToCoordinate(p);
 const pt=a=>{const x=X(a.t),y=Y(a.p);return x==null||y==null?null:[x,y]};
 const ln=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()};
 function geom(d){const A=pt(d.a),yS=Y(d.sl),yT=Y(d.tp);return A&&yS!=null&&yT!=null?{x:A[0],y:A[1],yS,yT,w:d.w||130}:null}
