@@ -308,7 +308,7 @@ async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days=tf=='1W'?73
   try{const raw=await hist(sym,g,days,my);if(my!=tok)return;
    if(!raw.length)throw{message:'No data for '+sym+' '+tf};
    RAW=raw;CACHE[key]=raw;D=tf=='1W'?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
-   if(had&&!R.on)ser.setData(D);else view();
+   if(had&&!R.on){ser.setData(D);heal()}else view();
    hdr();setLd('');loading=0;
    send({forget_all:'candles'}).catch(()=>{});
    send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
@@ -332,7 +332,10 @@ function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':
  $('#bTh i').className='ph ph-'+(L?'sun':'moon')}
 const N=()=>R.on?R.i+1:D.length;
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
-function view(){if(R.on){R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);ts.setVisibleLogicalRange({from:N()-140,to:N()+10})}
+function view(){if(R.on){R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:N()-140,to:N()+10});heal()}
+/* safety net: if the newest candle is not inside the chart after a load (stale price scale from the previous pair), re-fit the price scale and time range */
+function heal(){[250,1200].forEach(ms=>setTimeout(()=>{if(R.on||!D.length)return;const n=N();if(!n)return;const y=ser.priceToCoordinate(D[n-1].close);
+ if(y==null||y<0||y>H){chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:n-140,to:n+10})}},ms))}
 function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||D[n-1];if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
  const hh=`<b>${CAT[S.sym].n} · ${S.tf} · Deriv</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> <span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
