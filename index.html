@@ -490,7 +490,10 @@ $('#rpf').onclick=()=>rpStep(1);$('#rpb').onclick=()=>rpStep(-1);$('#rpp').oncli
 $('#rps').onchange=e=>{R.sp=+e.target.value;if(R.play){rpPlay();rpPlay()}};
 function fs(){const on=document.body.classList.toggle('fs');$('#bFs i').className='ph ph-corners-'+(on?'in':'out');try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}}
 $('#bFs').onclick=$('#xfs').onclick=fs;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.body.classList.remove('fs');$('#bFs i').className='ph ph-corners-out'}});
-$('#bCam').onclick=()=>{try{const c=chart.takeScreenshot();c.toBlob(b=>dl(`DrezaFx-${S.sym}-${S.tf}.png`,b))}catch(e){toast('Screenshot failed')}};
+/* the library's screenshot leaves out the drawing layer, so paint the drawings onto it here (without selection handles) */
+function shotDraw(c){const g=c.getContext('2d'),r=devicePixelRatio||1,c0=ctx,w0=W,s0=SEL;g.save();g.setTransform(r,0,0,r,0,0);g.beginPath();g.rect(0,0,ts.width(),Math.max(0,H-ts.height()));g.clip();ctx=g;W=ts.width();SEL=null;
+ try{if(!S.hide&&D.length)L_().forEach(shape)}finally{ctx=c0;W=w0;SEL=s0;g.restore()}}
+$('#bCam').onclick=()=>{try{const c=chart.takeScreenshot();shotDraw(c);c.toBlob(b=>dl(`DrezaFx-${S.sym}-${S.tf}.png`,b))}catch(e){toast('Screenshot failed')}};
 /* Add Symbol modal */
 let cat='All';
 function rM(){const q=$('#q').value.trim().toUpperCase();$$('#chips .b').forEach(b=>b.classList.toggle('on',b.dataset.c==cat));
