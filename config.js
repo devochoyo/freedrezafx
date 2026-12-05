@@ -2,10 +2,10 @@
 // Firebase console > Project settings > General > Your apps > Web app > SDK setup and configuration > Config.
 // Keep the quotes. It is fine for these values to be public.
 export const firebaseConfig = {
-  apiKey: "AIzaSyD8DJmNhIlY7CvPfBnxOoDpXfeeBbWKEjE",
-  authDomain: "thefreedrezafx.firebaseapp.com",
-  projectId: "thefreedrezafx",
-  storageBucket: "thefreedrezafx.firebasestorage.app",
-  messagingSenderId: "109368490678",
-  appId: "1:109368490678:web:7357e533179fd520d5c417"
+  apiKey: "PASTE YOUR API KEY HERE",
+  authDomain: "PASTE YOUR PROJECT ID.firebaseapp.com",
+  projectId: "PASTE YOUR PROJECT ID",
+  storageBucket: "PASTE YOUR PROJECT ID.firebasestorage.app",
+  messagingSenderId: "PASTE YOUR SENDER ID",
+  appId: "PASTE YOUR APP ID"
 };
