@@ -386,8 +386,10 @@ let rq=null,sig='';
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
   try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape)}finally{ctx=c0;W=w0}});fbUpd()}})}]});
-(function loop(){requestAnimationFrame(loop);stepPan();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,R.on]);if(g!==sig){sig=g;if(rq)rq()}fbUpd()})();
+/* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
+function loop(){requestAnimationFrame(loop);stepPan();
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length]);if(g!==sig){sig=g;if(rq)rq()}fbUpd()}
+requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
  const A=pt(d.a),B=pt(d.b);if(!A||!B)return false;
