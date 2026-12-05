@@ -65,8 +65,11 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 5px;t
 #nav,#mb,#sheet{display:none}
 #sheet{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));z-index:35;background:var(--pn);border-top:1px solid var(--bd);padding:12px;gap:8px;flex-wrap:wrap}
 #sheet .b{border:1px solid var(--bd);flex:1 0 28%}
-body.fs #mb,body.fs #sheet,body.fs #top,body.fs #left,body.fs #wl,body.fs #bot,body.fs #nav{display:none!important}
-body.fs #app{height:100dvh}body.fs #cv{grid-column:1/4;grid-row:1/4}body.fs #xfs{display:block}
+body.fs #mb,body.fs #sheet,body.fs #wl,body.fs #bot,body.fs #nav,body.fs #xfs{display:none!important}
+body.fs #top,body.fs #left{display:flex!important}
+body.fs #app{height:100dvh;grid-template-columns:48px 1fr;grid-template-rows:44px 1fr}
+body.fs #top{grid-column:1/3;grid-row:1}body.fs #left{grid-column:1;grid-row:2}body.fs #cv{grid-column:2;grid-row:2}
+body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 @media(max-width:767px) and (orientation:portrait){
 #app{display:flex;flex-direction:column;height:calc(100dvh - 56px - env(safe-area-inset-bottom))}
 #top{flex:none;order:0;padding:0 6px}.dsk{display:none!important}
@@ -97,6 +100,10 @@ body.fs #app{height:100dvh}body.fs #cv{grid-column:1/4;grid-row:1/4}body.fs #xfs
 #rp{top:26px;right:60px}#xfs{right:60px}
 .pane{max-height:92vh;padding:12px}#modal{padding:3vh 12px}.mod{max-height:92vh;padding:14px}
 }
+/* fullscreen on phones */
+@media(orientation:landscape) and (max-height:520px){body.fs #app{grid-template-columns:40px 1fr;grid-template-rows:38px 1fr 0}body.fs #cv{grid-row:2}}
+@media(max-width:767px) and (orientation:portrait){body.fs #app{display:flex;flex-direction:column;height:100dvh}body.fs #top{order:0;grid-column:auto}
+body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-top:1px solid var(--bd);padding:0 6px;overflow-x:auto;justify-content:flex-start}body.fs #cv{flex:1;order:1}}
 /* sign-in / register screen */
 #splash,#auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
 #auth{display:none}
@@ -318,7 +325,7 @@ async function wlr(){if(wlBusy)return;wlBusy=1;
  finally{wlBusy=0}}
 setInterval(wlr,6e4);
 /* ===== CHART ===== */
-const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:8}});
+const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:8}});
 const ser=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false}),ts=chart.timeScale();
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
@@ -465,8 +472,8 @@ const toggleTheme=()=>{S.theme=S.theme=='light'?'dark':'light';save();theme()};$
 $('#bRp').onclick=()=>{if(R.on)return rpExit();R.pick=1;setTool(null);cvEl.style.cursor='crosshair';toast('Click the chart to set the replay start')};
 $('#rpf').onclick=()=>rpStep(1);$('#rpb').onclick=()=>rpStep(-1);$('#rpp').onclick=rpPlay;$('#rpx').onclick=rpExit;
 $('#rps').onchange=e=>{R.sp=+e.target.value;if(R.play){rpPlay();rpPlay()}};
-function fs(){const on=document.body.classList.toggle('fs');try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}}
-$('#bFs').onclick=$('#xfs').onclick=fs;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('fs')});
+function fs(){const on=document.body.classList.toggle('fs');$('#bFs i').className='ph ph-corners-'+(on?'in':'out');try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}}
+$('#bFs').onclick=$('#xfs').onclick=fs;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.body.classList.remove('fs');$('#bFs i').className='ph ph-corners-out'}});
 $('#bCam').onclick=()=>{try{const c=chart.takeScreenshot();c.getContext('2d').drawImage(ov,0,0,c.width,c.height);c.toBlob(b=>dl(`DrezaFx-${S.sym}-${S.tf}.png`,b))}catch(e){toast('Screenshot failed')}};
 /* Add Symbol modal */
 let cat='All';
