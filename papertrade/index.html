@@ -649,14 +649,16 @@ function fitView(){chart.priceScale('right').applyOptions({autoScale:true});ts.s
 function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi=0;LS=null;
  const c=M[mi];if(c&&simT>c.time){silent=1;walkMinute(c,Math.min(.999,(simT-c.time)/60));silent=0}
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
-async function startSession(t0){const my=++tok;ready_=0;loading=1;setLd('Loading '+S.sym+'…');
+async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Loading '+S.sym+'…');
  try{await online();if(my!=tok)return false;
   const m=await getM(S.sym,t0-864e2);if(my!=tok)return false;
   if(!m.length||m[m.length-1].time<t0)throw{message:'nodata'};
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
   await loadHT();if(my!=tok)return false;
   rebuild();ready_=1;loading=0;setLd('');persist();return true}
- catch(e){if(my!=tok)return false;loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
+ catch(e){if(my!=tok)return false;
+  if(e&&e.message=='nodata'&&!fb){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');POS.forEach(p=>planSt(p.plan,'plan'));return startSession(defStart(),1)}   // saved time is past the last candle (weekend / end of data)
+  loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
  try{const last=M[M.length-1],m=await getM(sym,last.time+60);if(my!=tok||sym!=S.sym)return;if(!m.length)mDone=1;else M=M.concat(m.filter(c=>c.time>last.time));moreFail=0}
  catch(e){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail)}   // failed or rate-limited: wait a little before asking again, instead of asking every frame
@@ -832,7 +834,7 @@ $('#rst').onclick=()=>confirm2('Reset account to $10,000 and clear all trades',(
 const sop=()=>{$('#mask2').classList.add('on');$('#sdt').value=new Date((simT||defStart())*1e3).toISOString().slice(0,16);$('#sdt').max=new Date(Date.now()-864e5).toISOString().slice(0,16)},scl=()=>$('#mask2').classList.remove('on');
 $('#clk').onclick=sop;$('#x2').onclick=scl;$('#mask2').onclick=e=>{if(e.target.id=='mask2')scl()};
 $('#sgo').onclick=async()=>{const v=$('#sdt').value;if(!v)return;const t=Date.parse(v+':00Z')/1e3;if(!(t>0)||t>Date.now()/1e3-864e2){toast('Pick a date at least a day in the past');return}
- scl();const prev=simT;closeAll('Closed');PEN=[];resetPlans();syncLines();if(!(await startSession(t))){toast('No data for that date. Going back to the previous time.');if(prev)await startSession(prev)}};
+ scl();const prev=simT;closeAll('Closed');PEN=[];resetPlans();syncLines();if(!(await startSession(t,1))){toast('No data for that date. Going back to the previous time.');if(prev)await startSession(prev)}};
 /* keep everything saved when the page is left */
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();if(cloud)cloud.flush()}});addEventListener('pagehide',()=>persist());
 /* ===== INIT ===== */
