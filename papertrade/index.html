@@ -14,7 +14,7 @@
 :root{--bg:#131722;--pn:#1c2030;--bd:#2a2e39;--tx:#d1d4dc;--mu:#9aa0ad;--ac:#10b981;--up:#26a69a;--dn:#f6465d}
 body.light{--bg:#fff;--pn:#f0f3fa;--bd:#dfe3ec;--tx:#131722;--mu:#6b7280}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;overscroll-behavior:none}
+html,body{height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--bg);color:var(--tx);font:500 13px Inter,system-ui,"Segoe UI",Arial,sans-serif;overflow:hidden}
 body{touch-action:manipulation}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
@@ -226,6 +226,16 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .ml{text-align:center;font-size:11px;color:var(--mu);font-weight:600;letter-spacing:.4px}.ml div{display:flex;gap:5px;margin-top:4px}
 .ml button,.ml input{height:40px;background:var(--bg);border:1px solid var(--bd);border-radius:8px}.ml button{width:32px;font-size:18px}.ml input{width:46px;text-align:center;font-size:16px;font-weight:600;padding:0}
 .mk{align-items:flex-end}.dlg{width:100%;border-radius:22px 22px 0 0;padding:14px 20px 26px}.grab{display:block}
+}
+@media(max-width:380px){
+#ptop{gap:6px;padding:0 7px;overflow:hidden}#ptop>.sp{display:none}#ptop .box{margin-left:auto;padding:2px 6px}
+#ptop .box small{font-size:8px;letter-spacing:.3px}#ptop .box b{font-size:14px}#ptop .pbd{font-size:10px;letter-spacing:0;padding:2px 5px}
+#ptop .fund{height:36px;padding:0 8px;gap:4px;font-size:13px}#ptop .fund i{font-size:18px}#ptop #dot{margin:0 1px}#ptop #bBack{min-width:32px;width:32px;padding:0}
+#m2{gap:1px;padding:0 5px}#m2s{flex-basis:94px;min-width:94px;font-size:14px}
+#sim{left:6px;max-width:calc(100% - 12px);height:36px;padding:0 5px;gap:3px}#sim .live{font-size:10px;gap:3px}#sim .live:before{width:7px;height:7px}
+#sim #pp,#sim #nx{width:30px;min-width:30px;height:28px}#sim .spd{padding:2px}#sim .spd button{padding:3px 4px;font-size:11px}
+#clk{flex:0 0 24px;width:24px;max-width:24px;padding:0;text-align:center;text-decoration:none;font-size:0;overflow:hidden}#clk::before{content:"◴";font-size:16px;line-height:1}
+#hdr{left:8px;right:8px;max-width:none}
 }
 </style></head>
 <body>
@@ -787,7 +797,7 @@ function updLive(){$$('[data-pl]').forEach(el=>{const p=POS.find(x=>x.id==el.dat
  $$('[data-px]').forEach(el=>{const k=el.dataset.px,s=el.dataset.sym,v=k=='sell'?PX+SPR(s):PX;const t=PX?v.toFixed(PR(s)):'–';if(el.textContent!==t)el.textContent=t})}
 const pBtn=()=>{$('#pp i').className='ph ph-'+(playing?'pause':'play')};
 const tfUI=()=>{ $$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
- const active=$('#tfs2 [data-tf].on');if(active)active.scrollIntoView({block:'nearest',inline:'nearest'}); };
+ const active=$('#tfs2 [data-tf].on');if(active)active.scrollIntoView({block:'nearest',inline:innerWidth<=380?'start':'nearest'}); };
 const spUI=()=>$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==speed));
 const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;$('#m2s span').textContent=S.sym};
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
