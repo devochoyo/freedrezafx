@@ -205,24 +205,26 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .mo{display:inline}#pa{grid-template-columns:none;grid-template-rows:none}.dlg input{font-size:16px}.spd button{padding:3px 6px}#sim{gap:4px;padding:0 6px}#hdr{font-size:11.5px}
 #pa{display:flex;flex-direction:column;height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
 #ptop{order:0;flex:none;height:54px;padding:0 12px;gap:10px}.fund{height:38px;font-size:15px}.box b{font-size:16px}.pbd{font-size:12px}
-#m2{order:1;display:flex;flex:none;height:44px;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--pn);overflow-x:auto}
-#m2s{font-weight:700;font-size:15px}
+#m2{order:1;display:flex;flex:none;min-width:0;height:44px;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--pn);overflow:hidden}
+#m2s{flex:0 0 100px;min-width:100px;justify-content:space-between;font-weight:700;font-size:15px}
+#tfs2{display:flex;flex:1 1 0;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#tfs2::-webkit-scrollbar{display:none}#tfs2 .b{flex:none}#m2>.sp{display:none}#m2>button:not(#m2s){flex:none}
 #pa #cv{order:2;flex:1;min-height:0}
 #pa #left{order:3}
 #side,#bottom,#foot{display:none}
 #sim{top:28px;left:8px;right:auto;height:38px}
 #clk{font-size:11px}
 #sheet{display:block;position:static;left:auto;right:auto;bottom:auto;z-index:auto;order:4;flex:none;background:var(--pn);border-top:1px solid var(--bd);border-radius:20px 20px 0 0;padding:8px 16px 4px;max-height:96px;overflow:hidden;transition:max-height .25s}
-#sheet.open{max-height:60vh;overflow:auto}
+#sheet.open{max-height:max(96px,min(60vh,calc(100dvh - 350px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));overflow:auto}
 #sheet .gr{width:44px;height:5px;border-radius:3px;background:var(--bd);margin:0 auto 10px;cursor:pointer}
 .sm{display:flex;justify-content:space-between;align-items:center;gap:10px}.sm .nm{font-size:17px;font-weight:700;display:flex;gap:8px;align-items:center}.sm small{display:block;color:var(--mu);font-size:12px;margin-top:3px}.sm .pl{font-size:19px;font-weight:700;text-align:right}
 .sw{text-align:center;color:var(--mu);font-size:12px;padding:8px 0}
 #sheet .tabs{padding:0;margin-top:2px}
 .mr{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);font-weight:500}
-#mbar{display:grid;order:5;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:8px 12px 10px;background:var(--pn);border-top:1px solid var(--bd);flex:none}
-#mbar .tile{height:54px;text-align:center;padding:6px}#mbar .tile b{font-size:20px}
+#mbar{display:grid;order:5;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 10px 10px;background:var(--pn);border-top:1px solid var(--bd);flex:none}
+#mbar .tile{height:54px;min-width:0;text-align:center;padding:6px 4px}#mbar .tile b{font-size:clamp(13px,4.2vw,20px);white-space:nowrap}
 .ml{text-align:center;font-size:11px;color:var(--mu);font-weight:600;letter-spacing:.4px}.ml div{display:flex;gap:5px;margin-top:4px}
-.ml button,.ml input{height:40px;background:var(--bg);border:1px solid var(--bd);border-radius:8px}.ml button{width:36px;font-size:18px}.ml input{width:52px;text-align:center;font-size:16px;font-weight:600;padding:0}
+.ml button,.ml input{height:40px;background:var(--bg);border:1px solid var(--bd);border-radius:8px}.ml button{width:32px;font-size:18px}.ml input{width:46px;text-align:center;font-size:16px;font-weight:600;padding:0}
 .mk{align-items:flex-end}.dlg{width:100%;border-radius:22px 22px 0 0;padding:14px 20px 26px}.grab{display:block}
 }
 </style></head>
@@ -398,6 +400,26 @@ let simT=PT.t||0;
 const snapPT=()=>({a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh}});
 function persist(){const o=snapPT();lss('pt',o);if(cloud)cloud.save('pt',o)}
 const save=persist;
+let remotePTSeen=!!(cloud&&cloud.data&&cloud.data.pt);
+function applyCloudPT(remote){
+ if(!remote||typeof remote!=='object')return;
+ const first=!remotePTSeen,beforeSym=S.sym,beforeTf=S.tf,beforeT=simT;
+ remotePTSeen=true;PT=remote;
+ if(remote.a&&typeof remote.a==='object')Object.assign(A,remote.a);
+ if(!Number.isFinite(A.bal))A.bal=10000;
+ POS=Array.isArray(remote.pos)?remote.pos:[];PEN=Array.isArray(remote.pen)?remote.pen:[];
+ HIS=Array.isArray(remote.his)?remote.his:[];DR=remote.dr&&typeof remote.dr==='object'?remote.dr:{};
+ if(Number.isSafeInteger(remote.nid)&&remote.nid>0)NID=remote.nid;
+ if(first){
+  if(remote.s&&typeof remote.s==='object')S=Object.assign({},S,remote.s);
+  if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
+  if(Number.isFinite(+remote.t)&&+remote.t>0)simT=+remote.t;
+  speed=S.sp||15;theme();symUI();tfUI();spUI();
+  ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
+ }
+ lss('pt',remote);syncLines();ui(1);
+ if(first&&(beforeSym!==S.sym||beforeTf!==S.tf||Math.abs(beforeT-simT)>60))startSession(simT||defStart());
+}
 /* ===== CONTRACT MATHS (spread is fixed per pair and handled here) ===== */
 const QU={JPY:1/150,CAD:1/1.38,CHF:1/.88,GBP:1.27,AUD:.65,EUR:1.08,NZD:.6,USD:1};
 const CS=s=>s=='XAUUSD'?100:s=='BTCUSD'?1:1e5,LEV=s=>s=='BTCUSD'?100:500;
@@ -764,7 +786,8 @@ function renderLists(force){const sig=tab+'|'+S.sym+'|'+POS.map(p=>p.id+':'+p.sl
 function updLive(){$$('[data-pl]').forEach(el=>{const p=POS.find(x=>x.id==el.dataset.pl);if(!p)return;const v=plv(p,mark(p)),t=sg(v);if(el.textContent!==t){el.textContent=t;el.className=(el.className.split(' ').filter(c=>c=='pl')[0]||'')+' '+(v>=0?'up':'dn')}});
  $$('[data-px]').forEach(el=>{const k=el.dataset.px,s=el.dataset.sym,v=k=='sell'?PX+SPR(s):PX;const t=PX?v.toFixed(PR(s)):'–';if(el.textContent!==t)el.textContent=t})}
 const pBtn=()=>{$('#pp i').className='ph ph-'+(playing?'pause':'play')};
-const tfUI=()=>$$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
+const tfUI=()=>{ $$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
+ const active=$('#tfs2 [data-tf].on');if(active)active.scrollIntoView({block:'nearest',inline:'nearest'}); };
 const spUI=()=>$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==speed));
 const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;$('#m2s span').textContent=S.sym};
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
@@ -848,7 +871,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();
  rs.addEventListener('dblclick',()=>{set($('#bottom').offsetHeight<=MIN+2?184:MIN);persist()});
  addEventListener('resize',()=>{if(S.bh>0)set(S.bh)})})();
 /* ===== INIT ===== */
-if(cloud)cloud.listen({s(){},dr(){},tr(){},pt(){}});
+if(cloud)cloud.listen({s(){},dr(){},tr(){},pt:applyCloudPT});
 theme();symUI();tfUI();spUI();pBtn();setTool(null);$('#bHide i').className='ph ph-eye'+(S.hide?'-slash':'');
 ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
 renderLists(1);ui(1);requestAnimationFrame(frame);conn();

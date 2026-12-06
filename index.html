@@ -249,6 +249,9 @@ const rawGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 if(cloud&&rawGet('dzfx.moved')==null){        /* the first account on this device takes over what was saved before sign-in existed */
  ['s','dr','tr'].forEach(k=>{const v=rawGet('dzfx.'+k);if(v!=null&&rawGet(UP+k)==null)try{localStorage.setItem(UP+k,v)}catch(e){}});
  try{localStorage.setItem('dzfx.moved','1')}catch(e){}}
+if(cloud&&rawGet('dzfx.movedPt')==null){     /* migrate paper trades even on devices that already ran the older migration */
+ const v=rawGet('dzfx.pt');if(v!=null&&rawGet(UP+'pt')==null)try{localStorage.setItem(UP+'pt',v)}catch(e){}
+ try{localStorage.setItem('dzfx.movedPt','1')}catch(e){}}
 const ls={g:(k,d)=>{try{const v=localStorage.getItem(UP+k);return v==null?d:JSON.parse(v)}catch(e){return d}},s:(k,v)=>{try{localStorage.setItem(UP+k,JSON.stringify(v))}catch(e){}}};
 const DEF={sym:'EURUSD',tf:'4h',theme:'dark',wl:['EURUSD','GBPUSD','USDJPY','AUDUSD','XAUUSD','BTCUSD'],app:'',months:6,hide:0};
 let S=Object.assign({},DEF,{wl:DEF.wl.slice()},ls.g('s',{}));
