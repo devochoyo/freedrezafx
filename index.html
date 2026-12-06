@@ -36,6 +36,7 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 #hdr{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;white-space:nowrap;font-size:13px}
 #wm{position:absolute;left:14px;bottom:36px;z-index:1;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;pointer-events:none;opacity:.85}
 #wm i{color:var(--ac);font-size:22px}
+#jb{display:none;position:absolute;right:76px;bottom:40px;z-index:6;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35)}#jb:hover{background:var(--ac);color:#fff}#jb i{font-size:20px}
 #rp{display:none;position:absolute;top:34px;right:70px;z-index:5;gap:4px;align-items:center;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:3px 6px}
 #xfs{display:none;position:absolute;right:70px;top:8px;z-index:6;border:1px solid var(--bd);border-radius:6px;padding:6px 10px;background:var(--bg)}
 #fb{display:none;position:absolute;z-index:6;gap:4px;align-items:center;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:3px 6px;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}#fb input[type=color]{width:28px;height:28px;padding:0;border:0;background:none}#fbT{width:110px;padding:5px 8px}#fb select{padding:4px}
@@ -176,6 +177,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
    <span id="rpt" class="mu"></span><button class="b" id="rpx" aria-label="Exit replay"><i class="ph ph-x"></i></button></div>
   <div id="fb"><input type="color" id="fbC" aria-label="Color"><select id="fbW" aria-label="Line width"><option>1</option><option>2</option><option>3</option><option>4</option></select><input id="fbT" placeholder="Add text…" aria-label="Text"><button class="b" id="fbL" aria-label="Lock"><i class="ph ph-lock-open"></i></button><button class="b" id="fbD" aria-label="Duplicate"><i class="ph ph-copy"></i></button><button class="b" id="fbX" aria-label="Delete"><i class="ph ph-trash"></i></button></div>
   <button id="xfs">Exit Fullscreen</button>
+  <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
  </main>
  <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
  <aside id="wl"><div class="ph-h"><span>My Watchlist</span><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></div><div id="wlist"></div></aside>
@@ -310,8 +312,9 @@ async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days0=tf=='1W'?7
  for(let n=0;n<4;n++){
   try{const raw=await hist(sym,g,days,my);if(my!=tok)return;
    if(!raw.length)throw{message:'No data for '+sym+' '+tf};
+   const keep=had?snapRange():null;
    RAW=raw;CACHE[key]=raw;D=tf=='1W'?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
-   if(had&&!R.on){ser.setData(D);heal()}else view();
+   if(keep)reload(keep);else view();
    hdr();setLd('');loading=0;
    send({forget_all:'candles'}).catch(()=>{});
    send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
@@ -336,10 +339,26 @@ function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':
 const N=()=>R.on?Math.min(R.i+1,D.length):D.length;
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
 function view(){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay start is older than the loaded candles')}
- if(R.on){if(D.length)R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:N()-140,to:N()+10});heal()}
+ if(R.on){if(D.length)R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);chart.priceScale('right').applyOptions({autoScale:true});if(!applyView())ts.setVisibleLogicalRange({from:N()-140,to:N()+10});heal()}
 /* safety net: if the newest candle is not inside the chart after a load (stale price scale from the previous pair), re-fit the price scale and time range */
-function heal(){[250,1200].forEach(ms=>setTimeout(()=>{if(R.on||!D.length)return;const n=N();if(!n)return;const y=ser.priceToCoordinate(D[n-1].close);
+function heal(){[250,1200].forEach(ms=>setTimeout(()=>{if(R.on||UM||!D.length)return;const n=N();if(!n)return;const r=ts.getVisibleLogicalRange();if(!r||r.to<n-1)return;   /* only when you are looking at the latest candle, never while you are reading history */
+ const y=ser.priceToCoordinate(D[n-1].close);
  if(y==null||y<0||y>H){chart.priceScale('right').applyOptions({autoScale:true});ts.setVisibleLogicalRange({from:n-140,to:n+10})}},ms))}
+/* ----- keep your place on the chart ----- */
+let UM=0,PV=null;                    // UM: you touched the chart;  PV: the time window to restore after a timeframe switch
+const LG=t=>{const n=N();if(!n)return 0;if(t>=D[n-1].time)return n-1+(t-D[n-1].time)/iv();const i=idxAt(t,n);return i<0?(t-D[0].time)/iv():i+Math.min(.99,(t-D[i].time)/iv())};
+const TG=l=>{const n=N();if(!n)return 0;if(l>=n-1)return D[n-1].time+(l-(n-1))*iv();if(l<=0)return D[0].time+l*iv();const i=Math.floor(l);return D[i].time+(l-i)*iv()};
+/* remember what part of the chart is on screen, as a time window (called BEFORE the timeframe changes) */
+function capView(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||R.on||r.to>=n-1)return null;return{c:TG((r.from+r.to)/2),sp:(r.to-r.from)*iv()}}
+function applyView(){if(!PV||!D.length||R.on)return false;const b=Math.max(40,Math.min(600,PV.sp/iv())),c=Math.max(0,LG(PV.c));PV=null;ts.setVisibleLogicalRange({from:c-b/2,to:c+b/2});return true}
+/* remember the current position (called BEFORE the candles are replaced by a refresh) */
+function snapRange(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n)return null;const i=Math.min(n-1,Math.max(0,Math.round(r.from)));return{end:r.to>=n-1,off:r.to-(n-1),t:D[i].time,f:r.from-i,span:r.to-r.from}}
+/* a refresh (reconnect, phone waking up) swaps the candles but leaves the chart exactly where you were */
+function reload(k){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay start is older than the loaded candles')}
+ if(R.on){R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);
+ const n=N();if(!n)return;let from,to;
+ if(k.end){to=n-1+k.off;from=to-k.span}else{from=Math.max(0,idxAt(k.t))+k.f;to=from+k.span}
+ ts.setVisibleLogicalRange({from,to})}
 function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||D[n-1];if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
  const hh=`<b>${CAT[S.sym].n} · ${S.tf} · Deriv</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> <span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
@@ -399,8 +418,12 @@ let rq=null,sig='';
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
   try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape)}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+/* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
+const JB=$('#jb');let jbOn=0;
+function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
+JB.onclick=()=>{gl=null;pan=null;UM=0;chart.priceScale('right').applyOptions({autoScale:true});ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
-function loop(){requestAnimationFrame(loop);stepPan();
+function loop(){requestAnimationFrame(loop);stepPan();jbUpd();
  const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length]);if(g!==sig){sig=g;if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
@@ -435,7 +458,7 @@ function dragMove(p){const{d,h,o}=drag;if(p.p==null)return;const f=v=>+v.toFixed
  else{const L=d.k=='long',e0=d.a.p;if(h=='sl'?(L?p.p<e0:p.p>e0):(L?p.p>e0:p.p<e0))d[h]=p.p}}
 /* price axis (right) and time axis (bottom) belong to the chart: never let drawings, tools or replay-pick react there */
 const onAxis=p=>p.x>=ts.width()||p.y>=H-ts.height();
-cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb'))return;const p=P(e);if(onAxis(p)){down=null;return}TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
+cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;return}TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
  if(R.pick){e.stopPropagation();const i=idxAt(p.t);if(i>=0)rpStart(i);return}
  if(tool){LK(1);e.stopPropagation();e.preventDefault();place(p);return}
  let h=handleAt(p.x,p.y),d=SEL;if(!h){const t=hit(p.x,p.y);if(t){SEL=d=t;h='move'}}
@@ -456,6 +479,7 @@ addEventListener('pointerup',e=>{LK(0);touches.delete(e.pointerId);if(pan){const
  if(tmp&&tmp.dn){const p=P(e);if(Math.hypot(p.x-tmp.dn[0],p.y-tmp.dn[1])>8&&p.t!=null&&p.p!=null){snap();tmp.b={t:p.t,p:p.p};const d=tmp;delete d.dn;tmp=null;add(d);setTool(null);return}}
  if(down){const p=P(e);if(Math.hypot(p.x-down.x,p.y-down.y)<5)SEL=null;down=null}});
 addEventListener('pointercancel',e=>{LK(0);touches.delete(e.pointerId);pan=null;if(drag){drag=null;save()}});
+cvEl.addEventListener('wheel',()=>{UM=1},{passive:true});
 cvEl.addEventListener('contextmenu',e=>{if(tool||drag)e.preventDefault()});
 cvEl.addEventListener('dblclick',()=>{if(SEL&&SEL.sl==null)$('#fbT').focus()});
 function setTool(t){tool=t||null;if(!t)tmp=null;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==(tool||'')));cvEl.style.cursor=tool||R.pick?'crosshair':''}
@@ -478,8 +502,8 @@ function resolve(c){let ch=0;L_().forEach(d=>{if(d.sl==null)return;const L=d.k==
 const Cr=(s)=>s;
 function rWL(){$('#wlist').innerHTML=S.wl.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
  return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span><button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button></div>`}).join('')}
-function setSym(s){S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
-function setTf(t){S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));load()}
+function setSym(s){PV=null;UM=0;S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
+function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));load()}
 $('#tfs').innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');
 $('#tfs').onclick=e=>{const b=e.target.closest('[data-tf]');if(b)setTf(b.dataset.tf)};
 $('#wlist').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){S.wl=S.wl.filter(s=>s!=r.dataset.rm);save();rWL();return}const w=e.target.closest('[data-s]');if(w)setSym(w.dataset.s)};
