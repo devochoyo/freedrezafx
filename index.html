@@ -157,6 +157,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" data-tool="tl" aria-label="Trend line (Alt+T)"><i class="ph ph-trend-up"></i></button>
   <button class="b" data-tool="hl" aria-label="Horizontal line (Alt+H)"><i class="ph ph-minus"></i></button>
   <button class="b" data-tool="rect" aria-label="Rectangle (Alt+R)"><i class="ph ph-rectangle"></i></button>
+  <button class="b" data-tool="fib" aria-label="Fibonacci retracement (Alt+F)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/><path d="M6 19L18 6" stroke-dasharray="2 2.5"/></svg></button>
   <button class="b" data-tool="long" aria-label="Long position"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position"><i class="ph ph-arrow-circle-down dn"></i></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
@@ -365,6 +366,8 @@ const pt=a=>{const x=X(a.t),y=Y(a.p);return x==null||y==null?null:[x,y]};
 const ln=(a,b,c,d)=>{ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()};
 function geom(d){const A=pt(d.a),yS=Y(d.sl),yT=Y(d.tp);return A&&yS!=null&&yT!=null?{x:A[0],y:A[1],yS,yT,w:d.w||130}:null}
 let fbSel=null;
+const FIB=[[0,'#787b86'],[.236,'#f23645'],[.382,'#ff9800'],[.5,'#4caf50'],[.618,'#089981'],[.786,'#00bcd4'],[1,'#787b86']];
+const fibP=(d,r)=>d.b.p+(d.a.p-d.b.p)*r;
 function shape(d){const sel=d===SEL,col=d.col||'#2962ff',pr=PR(S.sym);ctx.lineWidth=(d.lw||1.5)+(sel?1:0);ctx.strokeStyle=col;ctx.fillStyle=col+'26';ctx.font='600 11px Inter,sans-serif';ctx.textAlign='left';
  const hd=(x,y)=>{ctx.fillStyle='#fff';ctx.strokeStyle='#2962ff';ctx.lineWidth=1.5;ctx.fillRect(x-4,y-4,8,8);ctx.strokeRect(x-4,y-4,8,8)};
  if(d.k=='hl'){const y=Y(d.a.p);if(y!=null){ln(0,y,W,y);ctx.fillStyle=col;ctx.fillText(d.a.p.toFixed(pr),6,y-4);if(d.text)ctx.fillText(d.text,70,y-4);if(sel)hd(W/2,y)}}
@@ -377,7 +380,12 @@ function shape(d){const sel=d===SEL,col=d.col||'#2962ff',pr=PR(S.sym);ctx.lineWi
   ctx.fillText(`SL ${d.sl.toFixed(pr)} · ${pp(d.sl)}p`,g.x+4,g.yS+(L?-4:12));
   if(sel){hd(g.x+g.w,g.yT);hd(g.x+g.w,g.yS);hd(g.x+g.w,g.y)}}
  else{const A=pt(d.a),B=d.b&&pt(d.b);if(!A||!B)return;
-  if(d.k=='tl'){ln(A[0],A[1],B[0],B[1]);if(d.text){ctx.fillStyle=col;ctx.textAlign='center';ctx.fillText(d.text,(A[0]+B[0])/2,(A[1]+B[1])/2-8);ctx.textAlign='left'}}
+  if(d.k=='fib'){const x0=Math.min(A[0],B[0]),x1=Math.max(A[0],B[0]),pal=!d.col,ys=FIB.map(([r])=>Y(fibP(d,r)));
+   ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#787b86';ctx.lineWidth=1;ln(A[0],A[1],B[0],B[1]);ctx.restore();
+   FIB.forEach(([r,c],i)=>{const y=ys[i];if(y==null)return;const lc=pal?c:col;
+    if(i>0&&ys[i-1]!=null){ctx.fillStyle=(pal?FIB[i][1]:col)+'1f';ctx.fillRect(x0,Math.min(y,ys[i-1]),x1-x0,Math.abs(y-ys[i-1]))}
+    ctx.strokeStyle=lc;ctx.lineWidth=d===SEL?1.5:1;ln(x0,y,x1,y);ctx.fillStyle=lc;ctx.textAlign='left';ctx.fillText(r+' ('+fibP(d,r).toFixed(pr)+')',x0+4,y-4)})}
+  else if(d.k=='tl'){ln(A[0],A[1],B[0],B[1]);if(d.text){ctx.fillStyle=col;ctx.textAlign='center';ctx.fillText(d.text,(A[0]+B[0])/2,(A[1]+B[1])/2-8);ctx.textAlign='left'}}
   else{ctx.fillRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);ctx.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);if(d.text){ctx.fillStyle=col;ctx.fillText(d.text,Math.min(A[0],B[0])+6,Math.min(A[1],B[1])+14)}}
   if(sel){hd(A[0],A[1]);hd(B[0],B[1])}}}
 function fbUpd(){const d=SEL,b=$('#fb');let a=null;
@@ -398,6 +406,7 @@ requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
  const A=pt(d.a),B=pt(d.b);if(!A||!B)return false;
+ if(d.k=='fib'){const ys=[Y(fibP(d,0)),Y(fibP(d,1))];if(ys[0]==null||ys[1]==null)return false;return x>=Math.min(A[0],B[0])-TOL&&x<=Math.max(A[0],B[0])+TOL&&y>=Math.min(ys[0],ys[1])-TOL&&y<=Math.max(ys[0],ys[1])+TOL}
  if(d.k=='rect')return x>=Math.min(A[0],B[0])-TOL&&x<=Math.max(A[0],B[0])+TOL&&y>=Math.min(A[1],B[1])-TOL&&y<=Math.max(A[1],B[1])+TOL;
  const dx=B[0]-A[0],dy=B[1]-A[1],t=Math.max(0,Math.min(1,((x-A[0])*dx+(y-A[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-A[0]-t*dx,y-A[1]-t*dy)<TOL}
 const hit=(x,y)=>{const l=L_();for(let i=l.length;i--;)if(near(l[i],x,y))return l[i];return null};
@@ -413,7 +422,7 @@ function place(p){if(p.t==null||p.p==null)return;const k=tool;
  if(k=='hl'||k=='long'||k=='short'){snap();const d={k,a:{t:p.t,p:p.p},col:'#2962ff'};
   if(k!='hl'){const r=atr(),L=k=='long',f=v=>+v.toFixed(PR(S.sym));d.sl=f(L?p.p-r*1.5:p.p+r*1.5);d.tp=f(L?p.p+r*3:p.p-r*3);d.st='pending'}
   add(d);setTool(null)}
- else if(!tmp)tmp={k,a:{t:p.t,p:p.p},b:{t:p.t,p:p.p},col:'#2962ff',dn:[p.x,p.y]};
+ else if(!tmp)tmp={k,a:{t:p.t,p:p.p},b:{t:p.t,p:p.p},col:k=='fib'?undefined:'#2962ff',dn:[p.x,p.y]};
  else{snap();tmp.b={t:p.t,p:p.p};const d=tmp;delete d.dn;tmp=null;add(d);setTool(null)}}
 function handleAt(x,y){const d=SEL;if(!d||d.lock)return null;const c=(px,py)=>Math.hypot(x-px,y-py)<TOL+5;
  if(d.sl!=null){const g=geom(d);if(!g)return null;const hx=g.x+g.w;return c(hx,g.yT)?'tp':c(hx,g.yS)?'sl':c(hx,g.y)?'w':null}
@@ -424,7 +433,9 @@ function dragMove(p){const{d,h,o}=drag;if(p.p==null)return;const f=v=>+v.toFixed
  else if(h=='a'||h=='b'){if(p.t!=null)d[h]={t:p.t,p:p.p}}
  else if(h=='w')d.w=Math.max(40,(o.w||130)+dx);
  else{const L=d.k=='long',e0=d.a.p;if(h=='sl'?(L?p.p<e0:p.p>e0):(L?p.p>e0:p.p<e0))d[h]=p.p}}
-cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb'))return;const p=P(e);TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
+/* price axis (right) and time axis (bottom) belong to the chart: never let drawings, tools or replay-pick react there */
+const onAxis=p=>p.x>=ts.width()||p.y>=H-ts.height();
+cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb'))return;const p=P(e);if(onAxis(p)){down=null;return}TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
  if(R.pick){e.stopPropagation();const i=idxAt(p.t);if(i>=0)rpStart(i);return}
  if(tool){LK(1);e.stopPropagation();e.preventDefault();place(p);return}
  let h=handleAt(p.x,p.y),d=SEL;if(!h){const t=hit(p.x,p.y);if(t){SEL=d=t;h='move'}}
@@ -436,7 +447,7 @@ addEventListener('pointermove',e=>{
   if(dt>0){pan.v=.7*pan.v+.3*(e.clientX-pan.lx)/dt;pan.lx=e.clientX;pan.lt=now}}
  const p=P(e);if(tmp&&p.t!=null&&p.p!=null)tmp.b={t:p.t,p:p.p};
  if(drag){dragMove(p);return}
- if(!tool&&!R.pick&&cvEl.contains(e.target)&&!e.target.closest('#fb')){const h=handleAt(p.x,p.y)||(hit(p.x,p.y)?'move':'');cvEl.style.cursor=h=='move'?'move':h?'pointer':''}});
+ if(!tool&&!R.pick&&cvEl.contains(e.target)&&!e.target.closest('#fb')){const h=onAxis(p)?'':handleAt(p.x,p.y)||(hit(p.x,p.y)?'move':'');cvEl.style.cursor=h=='move'?'move':h?'pointer':''}});
 /* chart movement is applied once per frame, right before the drawings are painted, so both always stay in step */
 function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width();ts.setVisibleLogicalRange({from:pan.from-pan.dx*k,to:pan.to-pan.dx*k})}
  else if(gl){const now=performance.now(),dt=Math.min(50,now-gl.last),r=ts.getVisibleLogicalRange();gl.last=now;gl.v*=Math.pow(.88,dt/16);if(!r||Math.abs(gl.v)<.05){gl=null;return}
@@ -531,7 +542,7 @@ $('#stCl').onclick=()=>confirm2('Clear all data',()=>{DR={};TR=[];S=Object.assig
 /* ===== MOBILE / KEYBOARD ===== */
 addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){if(e.key=='Escape')closeM();return}
  const m=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
- if(e.altKey&&{KeyT:'tl',KeyH:'hl',KeyR:'rect'}[e.code]){setTool({KeyT:'tl',KeyH:'hl',KeyR:'rect'}[e.code]);e.preventDefault()}
+ if(e.altKey&&{KeyT:'tl',KeyH:'hl',KeyR:'rect',KeyF:'fib'}[e.code]){setTool({KeyT:'tl',KeyH:'hl',KeyR:'rect',KeyF:'fib'}[e.code]);e.preventDefault()}
  else if(m&&k=='z'){e.shiftKey?redo():undo();e.preventDefault()}
  else if(m&&k=='y'){redo();e.preventDefault()}
  else if(k=='delete'||k=='backspace')delSel();
