@@ -25,7 +25,7 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 #top{grid-column:1/4;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--bd);overflow-x:auto;white-space:nowrap}
 .b{min-width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;padding:0 8px;font-size:14px}
 .b:hover{background:var(--pn)}.b.on{background:var(--ac);color:#fff}.b i{font-size:20px}
-#sb{font-weight:700;font-size:15px}#tfs .b{font-weight:600}
+#bPt{background:var(--ac);color:#fff;font-weight:600;margin-left:4px}#bPt:hover{background:#0ea371}#sb{font-weight:700;font-size:15px}#tfs .b{font-weight:600}
 .sp{flex:1}.sep{width:1px;height:20px;background:var(--bd);margin:0 6px;flex:none}
 .logo{font-weight:700;font-size:15px;margin-right:6px}.logo span,#wm span{color:var(--ac)}
 #dot{width:9px;height:9px;border-radius:50%;background:#f59e0b;flex:none;margin:0 6px}
@@ -146,6 +146,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" id="bRp" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i><span class="dsk">Bar Replay</span></button>
   <button class="b" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button>
+  <button class="b" id="bPt" aria-label="Paper Trade"><i class="ph ph-flask"></i><span>Paper Trade</span></button>
   <span class="sp"></span><span id="dot" title="Connection"></span>
   <button class="b dsk" id="bTr" aria-label="Trade log"><i class="ph ph-notebook"></i></button>
   <button class="b dsk" id="bSt" aria-label="Settings"><i class="ph ph-gear"></i></button>
@@ -179,7 +180,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button id="xfs">Exit Fullscreen</button>
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
  </main>
- <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
+ <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbP" aria-label="Paper Trade"><i class="ph ph-flask"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
  <aside id="wl"><div class="ph-h"><span>My Watchlist</span><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></div><div id="wlist"></div></aside>
  <footer id="bot"><span id="clock"></span></footer>
 </div>
@@ -583,6 +584,7 @@ $('#mbS').onclick=e=>{e.stopPropagation();sh(Object.keys(TF).map(t=>`<button cla
 $('#mbM').onclick=e=>{e.stopPropagation();sh('<button class="b" data-a="th">Theme</button><button class="b" data-a="fs">Fullscreen</button><button class="b" data-a="cam">Screenshot</button><button class="b" data-a="tr">Trade log</button><button class="b" data-a="st">Settings</button>')};
 $('#mbD').onclick=()=>{const on=document.body.classList.toggle('tools');$('#mbD').classList.toggle('on',on);if(!on)setTool(null)};
 $('#mbR').onclick=()=>$('#bRp').click();
+$('#bPt').onclick=$('#mbP').onclick=()=>saved().then(()=>{location.href='papertrade/'});
 /* ===== CLOUD SYNC ===== */
 if(cloud){$('#acEmail').textContent=cloud.email||'Signed in';$('#acSync').textContent='Synced';cloud.onStatus=t=>$('#acSync').textContent=t;
  $('#acOut').onclick=()=>cloud.flush().then(()=>cloud.out()).then(()=>location.reload());

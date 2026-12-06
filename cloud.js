@@ -61,9 +61,10 @@ if (configured) {
     });
 
   // ----- saving -----
-  // Three small documents per user:  users/{uid}/data/s (settings), dr (drawings), tr (trade log)
+  // Four small documents per user:  users/{uid}/data/s (settings), dr (drawings), tr (trade log), pt (paper trade)
   // Each one holds a single text field "json".
-  const NAMES = ["s", "dr", "tr"];
+  const NAMES = ["s", "dr", "tr", "pt"];   // pt = paper trade
+  const REQ = ["s", "dr", "tr"];            // the main app only waits for these
   const state = {};            // what we know about each document
   NAMES.forEach((n) => (state[n] = { loaded: false, json: null }));
   const waiting = {};          // changes made on this device that are not saved yet
@@ -90,7 +91,7 @@ if (configured) {
           if (json != null) {
             delete waiting[n];                                       // first look at the cloud: the cloud copy wins
             try { cloud.data[n] = JSON.parse(json); } catch (e) { return; }
-            if (handlers) handlers[n](cloud.data[n]);
+            if (handlers && handlers[n]) handlers[n](cloud.data[n]);
           }
           if (Object.keys(waiting).length) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
           return;
@@ -99,16 +100,16 @@ if (configured) {
         state[n].json = json;
         if (n in waiting) return;                                    // this device has newer unsaved edits: they will be saved next
         try { cloud.data[n] = JSON.parse(json); } catch (e) { return; }
-        if (handlers) handlers[n](cloud.data[n]);
+        if (handlers && handlers[n]) handlers[n](cloud.data[n]);
       }, () => status("Cloud sync problem. Check your Firestore rules."));
     });
   }
 
   // Waits (up to 6 seconds) until the saved data has arrived, so the app opens with it
-  cloud.load = () => new Promise((resolve) => {
+  cloud.load = (extra) => new Promise((resolve) => {
     const start = Date.now();
     (function check() {
-      if (NAMES.every((n) => state[n].loaded) || Date.now() - start > 6000) resolve(cloud.data);
+      if (REQ.concat(extra || []).every((n) => state[n].loaded) || Date.now() - start > 6000) resolve(cloud.data);
       else setTimeout(check, 100);
     })();
   });
