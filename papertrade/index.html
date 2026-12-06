@@ -138,11 +138,11 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 #ld .b{pointer-events:auto;border:1px solid var(--bd);background:var(--pn);color:var(--tx)}
 /* ===== paper trade ===== */
 .mo{display:none}
-#pa{display:grid;height:100vh;height:100dvh;max-width:100vw;overflow:hidden;grid-template-columns:48px minmax(0,1fr) 288px;grid-template-rows:46px minmax(0,1fr) 184px 28px}
+#pa{display:grid;height:100vh;height:100dvh;max-width:100vw;overflow:hidden;grid-template-columns:48px minmax(0,1fr) 288px;grid-template-rows:46px minmax(0,1fr) var(--bh,184px) 28px}
 #ptop{grid-column:1/4;grid-row:1;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--bd);background:var(--pn);overflow-x:auto;white-space:nowrap}
 #pa #left{grid-column:1;grid-row:2/5;background:var(--pn)}
 #pa #cv{grid-column:2;grid-row:2}
-#bottom{grid-column:2;grid-row:3;border-top:1px solid var(--bd);background:var(--pn);display:flex;flex-direction:column;min-height:0}
+#bottom{position:relative;grid-column:2;grid-row:3;border-top:1px solid var(--bd);background:var(--pn);display:flex;flex-direction:column;min-height:0}
 #foot{grid-column:2;grid-row:4;display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-top:1px solid var(--bd);color:var(--mu);font-size:12.5px}
 #side{grid-column:3;grid-row:2/5;border-left:1px solid var(--bd);background:var(--pn);padding:14px;display:flex;flex-direction:column;gap:11px;overflow-y:auto;overflow-x:hidden;min-width:0}#side>*{min-width:0;max-width:100%;flex:none}
 #m2,#sheet,#mbar{display:none}
@@ -152,6 +152,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .box small{display:block;font-size:9.5px;letter-spacing:.6px;color:var(--mu)}.box b{font-size:14.5px;font-weight:700}
 .fund{height:34px;background:var(--ac);color:#fff;border-radius:8px;padding:0 14px;display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;flex:none}.fund i{font-size:20px}
 #tfs2{display:flex}
+#rs{position:absolute;left:0;right:0;top:-5px;height:10px;z-index:8;cursor:ns-resize;touch-action:none}#rs:after{content:"";position:absolute;left:50%;top:3px;width:46px;height:4px;margin-left:-23px;border-radius:3px;background:var(--bd);transition:background .15s}#rs:hover:after,#rs.on:after{background:var(--ac)}body.rsz{cursor:ns-resize;user-select:none}
 #pa #dot{margin:0 2px}
 #sim{position:absolute;top:30px;right:76px;z-index:6;height:40px;background:var(--pn);border:1px solid var(--bd);border-radius:12px;padding:0 8px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #sim .live{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--ac)}
@@ -199,7 +200,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .pl .er{color:var(--dn);font-size:12px;min-height:0}.pl .go.buy{background:var(--up)}.pl .go.sell{background:var(--dn)}.pl .go:disabled{opacity:.45;cursor:not-allowed}
 .pl .nb b{font-weight:600}
 #fbO{background:var(--ac);color:#fff;font-weight:700;gap:4px;font-size:12px}#fbO i{font-size:16px}
-@media(orientation:landscape) and (max-height:520px){#pa{grid-template-columns:40px minmax(0,1fr) 220px;grid-template-rows:40px minmax(0,1fr) 110px 0}#foot{display:none}#side{padding:8px;gap:6px}#sim{top:24px;right:60px}}
+@media(orientation:landscape) and (max-height:520px){#pa{grid-template-columns:40px minmax(0,1fr) 220px;grid-template-rows:40px minmax(0,1fr) var(--bh,110px) 0}#foot{display:none}#side{padding:8px;gap:6px}#sim{top:24px;right:60px}}
 @media(max-width:767px) and (orientation:portrait),(max-width:767px) and (orientation:landscape) and (min-height:521px){
 .mo{display:inline}#pa{grid-template-columns:none;grid-template-rows:none}.dlg input{font-size:16px}.spd button{padding:3px 6px}#sim{gap:4px;padding:0 6px}#hdr{font-size:11.5px}
 #pa{display:flex;flex-direction:column;height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
@@ -273,7 +274,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <div id="fb"><input type="color" id="fbC" aria-label="Color"><select id="fbW" aria-label="Line width"><option>1</option><option>2</option><option>3</option><option>4</option></select><input id="fbT" placeholder="Add text…" aria-label="Text"><button class="b" id="fbL" aria-label="Lock"><i class="ph ph-lock-open"></i></button><button class="b" id="fbD" aria-label="Duplicate"><i class="ph ph-copy"></i></button><button class="b" id="fbO" aria-label="Open order" title="Order from this plan" style="display:none"><i class="ph ph-lightning"></i>Order</button><button class="b" id="fbX" aria-label="Delete"><i class="ph ph-trash"></i></button></div>
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
  </main>
- <div id="bottom"><div class="tabs"><button data-t="pos">Positions <em id="n1">0</em></button><button data-t="pen">Pending <em id="n2">0</em></button><button data-t="his">History <em id="n3">0</em></button><span class="sp"></span><button class="ca" id="call"><i class="ph ph-x-circle"></i>Close all</button></div><div id="tbl"></div></div>
+ <div id="bottom"><div id="rs" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the trades panel" title="Drag to resize · double-click to collapse or expand"></div><div class="tabs"><button data-t="pos">Positions <em id="n1">0</em></button><button data-t="pen">Pending <em id="n2">0</em></button><button data-t="his">History <em id="n3">0</em></button><span class="sp"></span><button class="ca" id="call"><i class="ph ph-x-circle"></i>Close all</button></div><div id="tbl"></div></div>
  <footer id="foot"><span>Simulated market · prices from historical data</span><span id="utc"></span></footer>
  <aside id="side">
   <div class="hd">Order<span id="osym">EURUSD</span></div>
@@ -394,7 +395,7 @@ let POS=PT.pos||[],PEN=PT.pen||[],HIS=PT.his||[],DR=PT.dr||{},NID=PT.nid||1;
 let S=Object.assign({sym:'EURUSD',tf:'1h',theme:mainS.theme||'dark',hide:0,lot:.1,mode:'mkt',slp:20,tpp:40,sp:15},PT.s||{});
 if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
 let simT=PT.t||0;
-const snapPT=()=>({a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp}});
+const snapPT=()=>({a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh}});
 function persist(){const o=snapPT();lss('pt',o);if(cloud)cloud.save('pt',o)}
 const save=persist;
 /* ===== CONTRACT MATHS (spread is fixed per pair and handled here) ===== */
@@ -837,6 +838,15 @@ $('#sgo').onclick=async()=>{const v=$('#sdt').value;if(!v)return;const t=Date.pa
  scl();const prev=simT;closeAll('Closed');PEN=[];resetPlans();syncLines();if(!(await startSession(t,1))){toast('No data for that date. Going back to the previous time.');if(prev)await startSession(prev)}};
 /* keep everything saved when the page is left */
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();if(cloud)cloud.flush()}});addEventListener('pagehide',()=>persist());
+/* drag the bar above the trades panel to make it taller or shorter (double-click: collapse / expand) */
+(function(){const rs=$('#rs'),pa=$('#pa'),MIN=37,set=h=>{h=Math.round(Math.max(MIN,Math.min(h,pa.clientHeight*.7)));S.bh=h;pa.style.setProperty('--bh',h+'px')};
+ if(S.bh>0)set(S.bh);let st=null;
+ rs.addEventListener('pointerdown',e=>{e.preventDefault();st={y:e.clientY,h:$('#bottom').offsetHeight};rs.classList.add('on');document.body.classList.add('rsz');try{rs.setPointerCapture(e.pointerId)}catch(x){}});
+ rs.addEventListener('pointermove',e=>{if(st)set(st.h+(st.y-e.clientY))});
+ const end=()=>{if(!st)return;st=null;rs.classList.remove('on');document.body.classList.remove('rsz');persist()};
+ rs.addEventListener('pointerup',end);rs.addEventListener('pointercancel',end);
+ rs.addEventListener('dblclick',()=>{set($('#bottom').offsetHeight<=MIN+2?184:MIN);persist()});
+ addEventListener('resize',()=>{if(S.bh>0)set(S.bh)})})();
 /* ===== INIT ===== */
 if(cloud)cloud.listen({s(){},dr(){},tr(){},pt(){}});
 theme();symUI();tfUI();spUI();pBtn();setTool(null);$('#bHide i').className='ph ph-eye'+(S.hide?'-slash':'');
