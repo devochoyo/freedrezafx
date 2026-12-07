@@ -403,14 +403,25 @@ const LOT=()=>+S.lot>0?+S.lot:.1;
 const CURP=()=>(typeof PX!=='undefined'&&PX)?PX:(D.length?D[D.length-1].close:0);
 const mny=n=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const rrect=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()};
+/* how far the price has travelled inside a plan: has it touched the entry yet, and has it already hit the target or the stop? */
+const PGC=new WeakMap();
+function planProg(d){const n=D.length;if(!n)return{ent:0,out:null};const e=d.a.p,L=d.k=='long',last=D[n-1];
+ const key=[d.a.t,e,d.sl,d.tp,n,D[0].time,last.high,last.low,last.close].join('|'),c=PGC.get(d);if(c&&c.k===key)return c.r;
+ let ent=0,out=null;
+ if(d.a.t<last.time+iv()){let j=-1;for(let k=Math.max(0,idxAt(d.a.t));k<n;k++){const x=D[k];if(x.low<=e&&e<=x.high){j=k;break}}
+  if(j>=0){ent=1;for(let k=j+1;k<n;k++){const x=D[k];if(L?x.low<=d.sl:x.high>=d.sl){out='sl';break}if(L?x.high>=d.tp:x.low<=d.tp){out='tp';break}}}}
+ const r={ent,out};PGC.set(d,{k:key,r});return r}
 function planShape(d,sel){const g=geom(d);if(!g)return;
  const L=d.k=='long',sym=S.sym,pr=PR(sym),pip=PIP(sym),e=d.a.p,cur=CURP()||e,light=S.theme=='light',x0=g.x,x1=g.x+g.w,cx=(x0+x1)/2;
  const rp=(typeof POS!=='undefined'&&d.pid)?POS.find(p=>p.plan==d.pid):null,lot=rp?rp.lot:LOT(),unit=pCS(sym)*lot*pQ(sym,e);
  const risk=Math.abs(e-d.sl),rew=Math.abs(d.tp-e),rr=risk>0?rew/risk:0;
  let pnl=(L?cur-e:e-cur)*unit;if(rp&&typeof plv==='function'&&typeof mark==='function')pnl=plv(rp,mark(rp));
  /* coloured zones */
- ctx.fillStyle='rgba(8,153,129,.22)';ctx.fillRect(x0,Math.min(g.y,g.yT),g.w,Math.abs(g.yT-g.y));
- ctx.fillStyle='rgba(242,54,69,.22)';ctx.fillRect(x0,Math.min(g.y,g.yS),g.w,Math.abs(g.yS-g.y));
+ const GR='8,153,129',RD='242,54,69',zone=(yb,rgb,a)=>{ctx.fillStyle='rgba('+rgb+','+a+')';ctx.fillRect(x0,Math.min(g.y,yb),g.w,Math.abs(yb-g.y))};
+ zone(g.yT,GR,.16);zone(g.yS,RD,.16);
+ /* the part price has already travelled through (after it touched the entry) is drawn stronger and follows the live price */
+ const pg=planProg(d);if(pg.ent){if(pg.out=='tp')zone(g.yT,GR,.38);else if(pg.out=='sl')zone(g.yS,RD,.38);
+  else{const win=L?cur>e:cur<e,lim=win?(L?Math.min(cur,d.tp):Math.max(cur,d.tp)):(L?Math.max(cur,d.sl):Math.min(cur,d.sl)),yy=Y(lim);if(yy!=null&&cur!==e)zone(yy,win?GR:RD,.38)}}
  /* thin border on the stop and target edges + entry line */
  ctx.lineWidth=1;ctx.strokeStyle='#f23645';ln(x0,g.yS,x1,g.yS);ctx.strokeStyle='#089981';ln(x0,g.yT,x1,g.yT);
  ctx.strokeStyle=light?'#434651':'#d1d4dc';ln(x0,g.y,x1,g.y);
@@ -419,18 +430,17 @@ function planShape(d,sel){const g=geom(d);if(!g)return;
   let y=above?ay-h-4:ay+4;y=Math.max(26,Math.min(H-h-32,y));ctx.fillStyle=bg;rrect(cx-w/2,y,w,h,4);ctx.fill();
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';lines.forEach((t,i)=>ctx.fillText(t,cx,y+3+lh*i+lh/2));ctx.textAlign='left';ctx.textBaseline='alphabetic'};
  const info=(v)=>v.toFixed(pr)+' ('+(v/e*100).toFixed(3)+'%) '+(v/pip).toFixed(1);
- pill(g.yS,!L,['Stop: '+info(risk)+', Amount: $'+mny(risk*unit)],'#f23645');
- pill(g.yT,L,['Target: '+info(rew)+', Amount: $'+mny(rew*unit)],'#089981');
+ if(sel)pill(g.yS,!L,['Stop: '+info(risk)+', Amount: $'+mny(risk*unit)],'#f23645');
+ if(sel)pill(g.yT,L,['Target: '+info(rew)+', Amount: $'+mny(rew*unit)],'#089981');
  const st=({ordered:' · order pending',open:' · open',closed:' · closed'})[d.st]||'';
- pill(g.y,L,['Open P&L: '+(pnl<0?'-':'')+'$'+mny(pnl)+', Qty: '+Math.round(lot*pCS(sym)).toLocaleString('en-US'),'Risk/reward ratio: '+rr.toFixed(2)+st],pnl>=0?'#089981':'#f23645');
+ if(sel)pill(g.y,L,['Open P&L: '+(pnl<0?'-':'')+'$'+mny(pnl)+', Qty: '+Math.round(lot*pCS(sym)).toLocaleString('en-US'),'Risk/reward ratio: '+rr.toFixed(2)+st],pnl>=0?'#089981':'#f23645');
  if(sel){ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.fillStyle='#2962ff';[[x0,g.yT],[x0,g.yS],[x0,g.y],[x1,g.y]].forEach(([x,y])=>{ctx.fillRect(x-5,y-5,10,10);ctx.strokeRect(x-5,y-5,10,10)})}}
 /* price-axis tags for the selected plan: stop (red), entry (grey), target (green) */
-let PAX=null;
-function planAx(){const d=SEL,on=d&&!S.hide&&d.sl!=null&&(d.k=='long'||d.k=='short')&&d.a;
- if(!on){if(PAX){PAX.forEach(l=>{try{ser.removePriceLine(l)}catch(e){}});PAX=null}return}
- const o=[[d.sl,'#f23645'],[d.a.p,S.theme=='light'?'#787b86':'#363a45'],[d.tp,'#089981']];
- if(!PAX)PAX=o.map(([price,c])=>ser.createPriceLine({price,color:c,lineVisible:false,axisLabelVisible:true,axisLabelColor:c,axisLabelTextColor:'#fff',title:''}));
- else PAX.forEach((l,i)=>l.applyOptions({price:o[i][0],color:o[i][1],axisLabelColor:o[i][1]}))}
+let PAX=[],PAXK='';
+function planAx(){const o=[];if(!S.hide)L_().forEach(d=>{if(d.sl!=null&&(d.k=='long'||d.k=='short')&&d.a)o.push([d.sl,'#f23645'],[d.a.p,S.theme=='light'?'#787b86':'#363a45'],[d.tp,'#089981'])});
+ const k=JSON.stringify(o);if(k===PAXK)return;PAXK=k;
+ while(PAX.length>o.length){try{ser.removePriceLine(PAX.pop())}catch(e){}}
+ o.forEach(([price,c],i)=>{const op={price,color:c,lineVisible:false,axisLabelVisible:true,axisLabelColor:c,axisLabelTextColor:'#fff',title:''};if(PAX[i])PAX[i].applyOptions(op);else PAX.push(ser.createPriceLine(op))})}
 function shape(d){const sel=d===SEL,col=d.col||'#2962ff',pr=PR(S.sym);ctx.lineWidth=(d.lw||1.5)+(sel?1:0);ctx.strokeStyle=col;ctx.fillStyle=col+'26';ctx.font='600 11px Inter,sans-serif';ctx.textAlign='left';
  const hd=(x,y)=>{ctx.fillStyle='#fff';ctx.strokeStyle='#2962ff';ctx.lineWidth=1.5;ctx.fillRect(x-4,y-4,8,8);ctx.strokeRect(x-4,y-4,8,8)};
  if(d.k=='hl'){const y=Y(d.a.p);if(y!=null){ln(0,y,W,y);ctx.fillStyle=col;ctx.fillText(d.a.p.toFixed(pr),6,y-4);if(d.text)ctx.fillText(d.text,70,y-4);if(sel)hd(W/2,y)}}
