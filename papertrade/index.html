@@ -372,7 +372,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const failAll=m=>{Object.values(pend).forEach(p=>p[1]({message:m}));pend={}};
 /* every request has a time limit, so a frozen connection can never leave the chart waiting forever */
 const send=(o,limit=12e3)=>new Promise((res,rej)=>{if(!ok)return rej({message:'Offline'});const id=rid++;o.req_id=id;
- const timer=setTimeout(()=>{if(pend[id]){delete pend[id];rej({message:'Timed out'});reconnect()}},limit);
+ const timer=setTimeout(()=>{if(pend[id]){delete pend[id];rej({message:'Timed out'});if(Date.now()-lastMsg>2e4)reconnect()}},limit);
  pend[id]=[v=>{clearTimeout(timer);res(v)},e=>{clearTimeout(timer);rej(e)}];
  try{ws.send(JSON.stringify(o))}catch(e){clearTimeout(timer);delete pend[id];rej({message:'Offline'})}});
 function conn(){clearTimeout(retryT);opened=0;let w;try{w=ws=new WebSocket(ep?EP[1]+(S.app||1089):EP[0])}catch(e){return retry()}
@@ -393,6 +393,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
  if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load()});
 addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
 const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
+/* a request that waits for the connection and tries up to 3 times, and gives up straight away if the user has moved on (my != tok) */
+async function req(o,limit,my){let e;for(let i=0;i<3;i++){if(my!=null&&my!=tok)throw{message:'cancelled'};try{await online(8e3);return await send(Object.assign({},o),limit)}catch(x){e=x;if(my!=null&&my!=tok)throw x;await wait(700*(i+1))}}throw e}
 
 /* ===== PAPER STATE (saved on this device and in Firestore doc users/{uid}/data/pt) ===== */
 const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;
@@ -400,19 +402,24 @@ const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';
 const lsg=(k,d)=>{try{const v=localStorage.getItem(UP+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const lss=(k,v)=>{try{localStorage.setItem(UP+k,JSON.stringify(v))}catch(e){}};
 let PT=lsg('pt',{});
-if(cloud&&cloud.data&&cloud.data.pt)PT=cloud.data.pt;
+if(cloud&&cloud.data&&cloud.data.pt&&!((PT.u||0)>(cloud.data.pt.u||0)))PT=cloud.data.pt;   // the copy saved most recently wins (the cloud copy can be a few seconds behind)
 const mainS=(cloud&&cloud.data&&cloud.data.s)||lsg('s',{});
 const A=Object.assign({bal:10000},PT.a||{});
 let POS=PT.pos||[],PEN=PT.pen||[],HIS=PT.his||[],DR=PT.dr||{},NID=PT.nid||1;
 let S=Object.assign({sym:'EURUSD',tf:'1h',theme:mainS.theme||'dark',hide:0,lot:.1,mode:'mkt',slp:20,tpp:40,sp:15},PT.s||{});
 if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
 let simT=PT.t||0;
-const snapPT=()=>({a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh}});
+/* the clock may never be earlier than the newest trade event, otherwise replaying the gap can hit stop loss / take profit on a trade that did not exist yet */
+const lastEvt=()=>Math.max(0,...POS.map(p=>+p.t||0),...PEN.map(o=>+o.t||0),HIS[0]?+HIS[0].tc||0:0);
+if(simT<lastEvt())simT=lastEvt();
+const snapPT=()=>({u:Date.now(),a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh}});
 function persist(){const o=snapPT();lss('pt',o);if(cloud)cloud.save('pt',o)}
+const persistLocal=()=>lss('pt',snapPT());
 const save=persist;
 let remotePTSeen=!!(cloud&&cloud.data&&cloud.data.pt);
 function applyCloudPT(remote){
  if(!remote||typeof remote!=='object')return;
+ if(!remotePTSeen&&(remote.u||0)<(+(lsg('pt',{}).u)||0)){remotePTSeen=true;return}   // this device already has newer data than the cloud
  const first=!remotePTSeen,beforeSym=S.sym,beforeTf=S.tf,beforeT=simT;
  remotePTSeen=true;PT=remote;
  if(remote.a&&typeof remote.a==='object')Object.assign(A,remote.a);
@@ -424,6 +431,7 @@ function applyCloudPT(remote){
   if(remote.s&&typeof remote.s==='object')S=Object.assign({},S,remote.s);
   if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
   if(Number.isFinite(+remote.t)&&+remote.t>0)simT=+remote.t;
+  if(simT<lastEvt())simT=lastEvt();
   speed=S.sp||15;theme();symUI();tfUI();spUI();
   ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
  }
@@ -556,7 +564,7 @@ function dragMove(p){const{d,h,o}=drag;if(p.p==null)return;const f=v=>+v.toFixed
  else{const L=d.k=='long',e0=d.a.p;if(h=='sl'?(L?p.p<e0:p.p>e0):(L?p.p>e0:p.p<e0))d[h]=p.p}}
 /* price axis (right) and time axis (bottom) belong to the chart: never let drawings, tools or replay-pick react there */
 const onAxis=p=>p.x>=ts.width()||p.y>=H-ts.height();
-cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;return}TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
+cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb,#sim'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;return}TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
  if(R.pick){e.stopPropagation();const i=idxAt(p.t);if(i>=0)rpStart(i);return}
  if(tool){LK(1);e.stopPropagation();e.preventDefault();place(p);return}
  let h=handleAt(p.x,p.y),d=SEL;if(!h){const t=hit(p.x,p.y);if(t){SEL=d=t;h='move'}}
@@ -644,14 +652,14 @@ addEventListener('pointerup',e=>{clearTimeout(GS.tm);if(!GS.on)return;GS.on=0;co
 
 /* ===== LOADING MESSAGE ===== */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
-$('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
+$('#ldB').onclick=()=>{if(!ok)reconnect();startSession(simT||defStart())};
 function live(){}
 function load(){if(!ready_&&!loading)startSession(simT||defStart())}
 function ready(){load()}
 /* ===== SIMULATION ENGINE =====
    Everything is built from 1-minute candles. The playhead moves through them; inside each minute the price follows
    open > low/high > high/low > close, so stop loss and take profit are decided in the order price really travelled. */
-let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,waitOn=0,moreAt=0,moreFail=0,errN=0;
+let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,lastLoc=0,waitOn=0,moreAt=0,moreFail=0,errN=0;
 const gr=()=>TF[S.tf],bk=t=>t-t%gr();
 const PATH=c=>c.close>=c.open?[c.open,c.low,c.high,c.close]:[c.open,c.high,c.low,c.close];
 const noise=(t,k)=>{const x=Math.sin(t*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2-1};
@@ -660,14 +668,14 @@ function pathAt(c,f){const p=PATH(c),s=f*3,i=Math.min(2,Math.floor(s)),u=s-i;let
 const toC=x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close});
 function defStart(){const d=new Date(Date.now()-12*864e5);d.setUTCHours(8,0,0,0);const w=d.getUTCDay();if(w==6)d.setUTCDate(d.getUTCDate()+2);if(w==0)d.setUTCDate(d.getUTCDate()+1);return d.getTime()/1e3}
 /* download 1-minute candles starting at s (a window of about 3 days; empty weekend windows are skipped) */
-async function getM(sym,s){for(let i=0;i<4;i++){const nowS=Date.now()/1e3;if(s>nowS-120)return[];const e=s+4800*60;
-  const r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':e,count:5000},2e4);
+async function getM(sym,s,my){for(let i=0;i<4;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s>nowS-120)return[];const e=s+4800*60;
+  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':e,count:5000},2e4,my);
   const c=(r.candles||[]).map(toC);if(c.length)return uniq(c);s=e+60}return[]}
 const HTC={};
-async function loadHT(){const g=gr();CUT=Math.ceil(M[0].time/g)*g;if(g==60){HT=[];return}
- const key=S.sym+'|'+g+'|'+CUT;if(HTC[key]){HT=HTC[key];return}
- const r=await send({ticks_history:CAT[S.sym].d,style:'candles',granularity:g,end:CUT-1,count:g>=86400?500:1200},2e4);
- HT=uniq((r.candles||[]).map(toC)).filter(c=>c.time<CUT);HTC[key]=HT}
+async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g;if(g==60)return{ht:[],cut};
+ const key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
+ const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:cut-1,count:g>=86400?500:1200},2e4);
+ const ht=uniq((r.candles||[]).map(toC)).filter(c=>c.time<cut);HTC[key]=ht;return{ht,cut}}
 function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else D.push({time:b,open:o,high:h,low:l,close:c})}
 function rebuildD(){D=HT.slice();LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
@@ -684,24 +692,26 @@ function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
 async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Loading '+S.sym+'…');
  try{await online();if(my!=tok)return false;
-  const m=await getM(S.sym,t0-864e2);if(my!=tok)return false;
-  if(!m.length||m[m.length-1].time<t0)throw{message:'nodata'};
+  const sym=S.sym,m=await getM(sym,t0-864e2,my);if(my!=tok)return false;
+  if(!m.length)throw{message:'nodata'};
+  if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
-  await loadHT();if(my!=tok)return false;
+  let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
+  HT=h.ht;CUT=h.cut;
   rebuild();ready_=1;loading=0;setLd('');persist();return true}
  catch(e){if(my!=tok)return false;
-  if(e&&e.message=='nodata'&&!fb){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');POS.forEach(p=>planSt(p.plan,'plan'));return startSession(defStart(),1)}   // saved time is past the last candle (weekend / end of data)
+  if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
   loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
- try{const last=M[M.length-1],m=await getM(sym,last.time+60);if(my!=tok||sym!=S.sym)return;if(!m.length)mDone=1;else M=M.concat(m.filter(c=>c.time>last.time));moreFail=0}
+ try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;if(!m.length)mDone=1;else M=M.concat(m.filter(c=>c.time>last.time));moreFail=0}
  catch(e){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail)}   // failed or rate-limited: wait a little before asking again, instead of asking every frame
  finally{mBusy=0}}
 /* ----- price walking: every move of the price from a to b is checked against stops, targets and pending orders ----- */
 function seg(a,b){if(a==null||a===b||(!POS.length&&!PEN.length))return;const lo=Math.min(a,b),hi=Math.max(a,b),sp=SPR(S.sym),ev=[];
- POS.forEach(p=>{const off=p.side=='buy'?0:-sp;
+ POS.forEach(p=>{if(p.sym!=S.sym)return;const off=p.side=='buy'?0:-sp;
   if(p.sl){const v=p.sl+off;if(v>=lo&&v<=hi)ev.push([Math.abs(v-a),()=>{if(POS.includes(p))closeP(p,p.sl,'Stop loss')}])}
   if(p.tp){const v=p.tp+off;if(v>=lo&&v<=hi)ev.push([Math.abs(v-a),()=>{if(POS.includes(p))closeP(p,p.tp,'Take profit')}])}});
- PEN.forEach(o=>{const v=o.price-(o.side=='buy'?sp:0);if(v>=lo&&v<=hi)ev.push([Math.abs(v-a),()=>{if(PEN.includes(o))activate(o)}])});
+ PEN.forEach(o=>{if(o.sym!=S.sym)return;const v=o.price-(o.side=='buy'?sp:0);if(v>=lo&&v<=hi)ev.push([Math.abs(v-a),()=>{if(PEN.includes(o))activate(o)}])});
  ev.sort((x,y)=>x[0]-y[0]).forEach(x=>x[1]())}
 function walk(pts){for(const p of pts){if(!silent)seg(lastPx,p);lastPx=p;if(cur){cur.h=Math.max(cur.h,p);cur.l=Math.min(cur.l,p);cur.c=p}}PX=lastPx}
 function walkMinute(c,f){if(!cur)cur={t:c.time,o:c.open,h:c.open,l:c.open,c:c.open};const p=PATH(c),pts=[];
@@ -719,7 +729,7 @@ function stepSim(){const n0=D.length;unlive();advance();if(POS.length&&equity()<
  if(M.length-mi<1500&&!mBusy&&!mDone)more()}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.25,(now-lastF)/1e3);lastF=now;if(!ready_)return;
  if(playing){try{simT+=dt*speed;stepSim();errN=0}catch(e){console.error('sim',e);if(++errN>=3){errN=0;try{rebuild()}catch(x){console.error(x)}}}   // one bad step can never freeze the chart
-  if(Date.now()-lastSave>1e4){lastSave=Date.now();try{persist()}catch(e){}}}
+  {const n=Date.now();if(n-lastLoc>1e3){lastLoc=n;try{persistLocal()}catch(e){}}if(n-lastSave>1e4){lastSave=n;try{persist()}catch(e){}}}}
  try{ui()}catch(e){console.error('ui',e)}}
 /* ===== TRADING ===== */
 const mark=p=>p.side=='buy'?PX:PX+SPR(p.sym);
@@ -803,10 +813,13 @@ const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;$('#m2s span
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
  $$('#bTh i,#m2t i').forEach(i=>i.className='ph ph-'+(L?'sun':'moon'))}
-async function setTf(t){if(t==S.tf)return;S.tf=t;tfUI();persist();if(!M.length)return;
- const my=++tok;ready_=0;try{await loadHT();if(my!=tok)return;unlive();rebuildD();liveApply();ser.setData(D);SLT=D[D.length-1].time;fitView();hdr();ready_=1}catch(e){if(my==tok){ready_=1;toast('Couldn’t load '+t+' history')}}}
+async function setTf(t){if(t==S.tf)return;const old=S.tf;S.tf=t;tfUI();persist();
+ if(loading||!M.length)return;      // a session is still loading: it picks up the new timeframe by itself
+ const my=++tok,sym=S.sym;ready_=0;
+ try{await online(8e3);if(my!=tok)return;const h=await loadHT(gr(),sym);if(my!=tok)return;HT=h.ht;CUT=h.cut;rebuild();ready_=1}
+ catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;toast('Couldn’t load '+t+' history')}}}
 function setSym(s){if(s==S.sym)return;if(POS.length||PEN.length){toast('Close or cancel your open trades before switching pair');return}
- S.sym=s;symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];ser.setData([]);hdr();startSession(simT||defStart())}
+ S.sym=s;symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
 /* ===== EVENTS ===== */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tf)setTf(b.dataset.tf);
