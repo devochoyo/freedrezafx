@@ -320,22 +320,25 @@ async function leg(p,g,days,my){
  const from=new Date(Date.now()-(days+15)*864e5).toISOString().slice(0,10);
  const r=await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=SEK&from='+from);if(!r.ok)throw{message:'No USDSEK data'};
  return uniq((await r.json()).map(x=>{const v=+x.rate;return{time:Date.parse(x.date)/1e3+864e2,open:v,high:v,low:v,close:v}}))}
+let IXSEED={};   // latest known price of every leg, so a live update never waits for all legs to tick
 async function ihist(def,g,days,my){const pairs=Object.keys(def.w),series={};
  for(const p of pairs){series[p]=await leg(p,FINE[g],days,my);if(my!=tok)return[]}
+ IXSEED={};for(const p of pairs)if(series[p].length)IXSEED[p]=series[p][series[p].length-1].close;
  const start=Math.max(...pairs.filter(p=>p!='USDSEK').map(p=>series[p].length?series[p][0].time:Infinity));
  return CIDX.build(def,series,g).filter(c=>c.time>=start-start%g)}
 /* start live updates for an index: one stream per pair */
-async function isub(def,g,my){IX={};
+async function isub(def,g,my){IX=Object.assign({},IXSEED);
  for(const p in def.w){if(my!=tok)return;
   try{const r=await send({ticks_history:'frx'+p,style:'candles',granularity:g,end:'latest',count:1,subscribe:1});
-   const c=r.candles&&r.candles[0];if(c&&my==tok&&!IX[p])IX[p]=+c.close}
+   const c=r.candles&&r.candles[0];if(c&&my==tok)IX[p]=+c.close}
   catch(e){if(p=='USDSEK'&&my==tok){const a=await leg(p,86400,10,my).catch(()=>[]);if(a.length&&my==tok)IX[p]=a[a.length-1].close}}}}
 function ilive(o){const def=CAT[S.sym].idx,p=String(o.symbol).slice(3);if(!RAW.length||!(p in def.w)||+o.granularity!=TF[S.tf])return;
  IX[p]=+o.close;const v=CIDX.value(def,IX);if(v==null)return;
  const time=+o.open_time,l=RAW[RAW.length-1];if(time<l.time-l.time%TF[S.tf])return;
  if(time>l.time)RAW.push({time,open:v,high:v,low:v,close:v});else{l.high=Math.max(l.high,v);l.low=Math.min(l.low,v);l.close=v}
  paint(v)}
-function paint(price){D=isAg(S.tf)?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
+let lastPaint=0;
+function paint(price){lastPaint=Date.now();D=isAg(S.tf)?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 function agg(a){const o=[],tf=S.tf;a.forEach(c=>{const d=new Date(c.time*1e3);
@@ -413,12 +416,13 @@ function live(o,fromPoll){if(loading)return;if(!fromPoll&&+o.granularity==TF[S.t
  if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
  paint(c.close)}
 /* backup for the live stream: if no live candle has arrived for 4 seconds, ask for the newest candle every 2 seconds, so the chart keeps moving */
-async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||Date.now()-lastLive<4e3)return;
- pollBusy=1;const my=tok,sym=S.sym,g=TF[S.tf],def=CAT[sym].idx,codes=def?Object.keys(def.w).map(p=>'frx'+p):[CAT[sym].d];
- try{for(const code of codes){const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count:1},8e3);
-   if(my!=tok||loading)break;const c=r.candles&&r.candles[r.candles.length-1];
-   if(c)live({symbol:code,granularity:g,open_time:c.epoch,open:c.open,high:c.high,low:c.low,close:c.close},1)}}
- catch(e){}finally{pollBusy=0}}
+async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||Date.now()-lastPaint<3e3)return;
+ pollBusy=1;const my=tok,sym=S.sym,g=TF[S.tf],def=CAT[sym].idx,codes=def?Object.keys(def.w).filter(p=>p!='USDSEK').map(p=>'frx'+p):[CAT[sym].d];
+ try{for(const code of codes){if(my!=tok||loading)break;
+   try{const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count:1},8e3);
+    if(my!=tok||loading)break;const c=r.candles&&r.candles[r.candles.length-1];
+    if(c)live({symbol:code,granularity:g,open_time:c.epoch,open:c.open,high:c.high,low:c.low,close:c.close},1)}catch(e){}}}
+ finally{pollBusy=0}}
 setInterval(poll,2e3);
 async function wlr(){if(wlBusy)return;wlBusy=1;
  try{for(const s of S.wl){while(loading&&ok)await wait(400);if(!ok)break;
