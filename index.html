@@ -200,7 +200,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
  <div class="set"><span>Cloud sync</span><span id="acSync">Not set up</span></div>
  <div class="set"><span>Theme</span><button class="b" id="stTh" style="border:1px solid var(--bd)">Toggle dark / light</button></div>
  <div class="set"><span>Deriv App ID</span><input id="stApp" placeholder="1089 (default)"></div>
- <div class="set"><span>Data window</span><select id="stMo"><option value="6">6 months</option><option value="12">12 months</option></select></div>
+ <div class="set"><span>Data window</span><select id="stUn" aria-label="Unit"><option value="m">Months</option><option value="y">Years</option></select><select id="stMo" aria-label="Amount"></select></div>
  <div class="set"><span>Backup</span><button class="b" id="stEx" style="border:1px solid var(--bd)">Export JSON</button><button class="b" id="stIm" style="border:1px solid var(--bd)">Import JSON</button><input type="file" id="imp" accept=".json" hidden></div>
  <div class="set"><span>Data</span><button class="b dn" id="stCl" style="border:1px solid var(--bd)">Clear all data</button></div>
 </section>
@@ -304,12 +304,13 @@ function ready(){load().then(wlr);
 /* download candles for one pair; if an older page fails we keep what we already have */
 async function hist(sym,g,days,my){return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my):phist(CAT[sym].d,g,days,my)}
 async function phist(code,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
+ const count=Math.min(5000,Math.ceil(days*864e2/g)+2);
  for(let i=0;i<40;i++){if(my!=tok)return out;let r;
-  try{r=await send({ticks_history:code,style:'candles',granularity:g,end,count:5000},2e4)}catch(e){if(i==0)throw e;break}
+  try{r=await send({ticks_history:code,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
-  out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
+  if(out.length&&c.length&&c[0].time>=out[0].time)break;out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
 /* ===== CURRENCY INDICES ===== */
-const FINE={300:60,900:300,1800:300,3600:900,7200:1800,14400:3600,86400:14400};   // smaller candles used to draw index wicks
+const FINE={300:60,900:300,1800:300,3600:900,7200:1800,14400:3600,86400:86400};   // smaller candles used to draw index wicks
 let IX={};                                                                         // latest price of each pair in the open index
 /* Deriv first; if it has no USDSEK, use Frankfurter's daily reference rate (previous day, so replay never sees ahead) */
 async function leg(p,g,days,my){
@@ -337,28 +338,72 @@ function paint(price){D=S.tf=='1W'?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 function agg(a){const o=[];a.forEach(c=>{const w=c.time-c.time%864e2-((new Date(c.time*1e3).getUTCDay()+6)%7)*864e2,l=o[o.length-1];
- if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push({time:w,open:c.open,high:c.high,low:c.low,close:c.close})});return o}
+ if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close;if(!c.color){delete l.color;delete l.borderColor;delete l.wickColor}}else o.push(Object.assign({},c,{time:w}))});return o}
+/* ===== SAVED CANDLES (IndexedDB) ===== */
+const idb=new Promise(res=>{try{const q=indexedDB.open('dzfx-candles',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=q.onblocked=()=>res(null)}catch(e){res(null)}});
+const dbGet=k=>idb.then(db=>new Promise(res=>{if(!db)return res(null);try{const q=db.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}}));
+const dbPut=(k,v)=>idb.then(db=>{try{if(db)db.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}});
+/* newer candles replace saved ones with the same time; real candles replace grey ones */
+function merge(a,b){const m=new Map(a.map(c=>[c.time,c]));b.forEach(c=>m.set(c.time,c));return[...m.values()].sort((x,y)=>x.time-y.time)}
+/* older daily history from ECB reference rates (one rate a day: grey bodies, no real wicks) */
+async function older(sym,from,to){
+ const def=CAT[sym].idx,pairs=def?Object.keys(def.w):[sym],ccy=[...new Set(pairs.flatMap(p=>[p.slice(0,3),p.slice(3)]))];
+ if(!ccy.every(c=>CN[c]||c=='SEK'))return[];
+ const day=t=>new Date(t*1e3).toISOString().slice(0,10);
+ const r=await fetch(`https://api.frankfurter.dev/v2/rates?providers=ecb&base=USD&quotes=${ccy.filter(c=>c!='USD')}&from=${day(from)}&to=${day(to)}`);
+ if(!r.ok)throw{message:'No older history'};
+ const days={};(await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate);
+ const out=[];let prev=null;
+ Object.keys(days).sort().forEach(d=>{const u=days[d],time=Date.parse(d)/1e3,px={};
+  pairs.forEach(p=>px[p]=u[p.slice(3)]/u[p.slice(0,3)]);
+  const v=def?CIDX.value(def,px):px[sym];if(!(v>0)||time>=to)return;
+  const o=prev==null?v:prev;prev=v;
+  out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,color:'#787b86',borderColor:'#787b86',wickColor:'#787b86'})});
+ return out}
 function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days0=tf=='1W'?730:g<=300?30:S.months*30,old=(DR[sym]||[]).reduce((m,d)=>Math.min(m,d.a.t,d.b?d.b.t:m),1e12),days=Math.max(days0,R.on?Math.ceil((Date.now()/1e3-R.ts)/864e2)+3:0,old<1e12?Math.ceil((Date.now()/1e3-old)/864e2)+2:0),key=sym+'|'+tf+'|'+S.months,p=PR(sym);
+async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
+ /* history per timeframe: short on low timeframes so they stay fast, long on 1D and 1W */
+ const want=S.months*30.5,cap=g<=300?30:g<=1800?90:g<86400?366:1830;
+ const days0=tf=='1W'?Math.max(730,want):g<=300?30:Math.min(want,cap);
+ /* horizontal lines only need a price, so they never force a bigger download */
+ const first=(DR[sym]||[]).filter(d=>d.k!='hl').reduce((m,d)=>Math.min(m,d.a.t,d.b?d.b.t:m),1e12);
+ const days=Math.ceil(Math.min(cap,Math.max(days0,R.on?(now-R.ts)/864e2+3:0,first<1e12?(now-first)/864e2+2:0)));
  $('#sb span').textContent=sym;mbl();
- if(shown!=key){                     /* new pair or timeframe: clear the old pair at once and show saved candles (if any) while the fresh ones download */
-  if(shown&&RAW.length)CACHE[shown]=RAW;
+ if(shown!=key){if(shown&&RAW.length)CACHE[shown]=RAW;
   RAW=CACHE[key]||[];D=tf=='1W'?agg(RAW):RAW;shown=key;ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});view();hdr()}
- const had=D.length>0;loading=1;setLd(had?'':'Loading '+sym+'…');
+ loading=1;setLd(D.length?'':'Loading '+sym+'…');
+ const store=sym+'|'+g,saved=await dbGet(store);if(my!=tok)return;
+ const show=raw=>{const keep=D.length?snapRange():null;
+  RAW=raw;CACHE[key]=raw;D=tf=='1W'?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
+  if(keep)reload(keep);else view();hdr();setLd('')};
+ const trim=a=>a.filter(c=>c.time>=now-(days+7)*864e2);
+ if(saved&&!RAW.length){const a=trim(saved.c);if(a.length)show(a)}
  for(let n=0;n<4;n++){
-  try{const raw=await hist(sym,g,days,my);if(my!=tok)return;
-   if(!raw.length)throw{message:'No data for '+sym+' '+tf};
-   const keep=had?snapRange():null;
-   RAW=raw;CACHE[key]=raw;D=tf=='1W'?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
-   if(keep)reload(keep);else view();
-   hdr();setLd('');loading=0;
+  try{
+   const real=saved?saved.c.filter(c=>!c.color):[],covered=real.length&&saved.days>=days;
+   let all,done=days;
+   if(covered){                       /* download only what is new */
+    const fresh=await hist(sym,g,Math.ceil((now-real[real.length-1].time)/864e2)+4,my);if(my!=tok)return;
+    if(!fresh.length)throw{message:'No data'};
+    all=merge(saved.c,fresh.slice(1));done=saved.days}
+   else{                              /* recent candles first, then the older ones */
+    const quick=Math.max(10,Math.ceil(g*300/864e2));
+    if(!RAW.length&&quick<days){const a=await hist(sym,g,quick,my);if(my!=tok)return;if(a.length)show(a)}
+    const full=await hist(sym,g,days,my);if(my!=tok)return;
+    if(!full.length)throw{message:'No data for '+sym+' '+tf};
+    all=merge(real,full);
+    if(g==86400){const start=all[0].time,from=now-days*864e2;
+     if(start-from>14*864e2)try{all=merge(await older(sym,from,start),all)}catch(e){done=0;toast('Older history unavailable right now')}
+     if(my!=tok)return}}
+   dbPut(store,{c:all,days:done});
+   show(trim(all));loading=0;
    send({forget_all:'candles'}).catch(()=>{});
    if(CAT[sym].idx)isub(CAT[sym].idx,g,my);else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
   catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
- loading=0;const m="Couldn't load "+sym+' '+tf;if(had)toast(m+' — showing saved candles');else setLd(m,1)}
+ loading=0;const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles')}else setLd(m,1)}
 function live(o){if(loading)return;if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
  if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
@@ -404,8 +449,8 @@ function reload(k){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay star
  ts.setVisibleLogicalRange({from,to})}
 function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||D[n-1];if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
- const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> <span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
-chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
+ const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> ${c.color?'<span class="mu">· Daily reference rate, no true wicks</span> ':''}<span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
+chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{color:c.color,time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
 setInterval(()=>{$('#clock').textContent=new Date().toISOString().slice(0,19).replace('T',' ')+' UTC';
  const e=$('#cd'),l=D[D.length-1];if(!e||!l||R.on||S.tf=='1W')return;const g=TF[S.tf],left=l.time+g-Date.now()/1e3;
  e.textContent=left>0?'⏱ '+[left/3600|0,left%3600/60|0,left%60|0].map((v,i)=>i?String(v).padStart(2,'0'):v).join(':'):(-left>g?'· Market closed':'')},1e3);
@@ -636,7 +681,10 @@ function rTR(){const t=TR,w=t.filter(x=>x.r>0),l=t.filter(x=>x.r<=0),sum=a=>a.re
  $('#trClr').onclick=()=>confirm2('Clear the trade log',()=>{TR=[];save();rTR()});
  $$('[data-del]').forEach(b=>b.onclick=()=>{TR=TR.filter(x=>String(x.id)!=b.dataset.del);save();rTR()})}
 /* Settings */
-$('#stApp').value=S.app;$('#stMo').value=S.months;
+function rangeUI(u){u=u||(S.months>12?'y':'m');$('#stUn').value=u;
+ $('#stMo').innerHTML=(u=='y'?[1,2,3,4,5]:[1,3,6,12]).map(n=>`<option value="${u=='y'?n*12:n}">${n} ${u=='y'?'year':'month'}${n>1?'s':''}</option>`).join('');$('#stMo').value=S.months}
+$('#stApp').value=S.app;rangeUI();
+$('#stUn').onchange=e=>{const u=e.target.value;S.months=u=='y'?12:6;rangeUI(u);save();load()};
 $('#stApp').onchange=e=>{S.app=e.target.value.trim();save();ok&&ws.close()};
 $('#stMo').onchange=e=>{S.months=+e.target.value;save();load()};
 $('#stEx').onclick=()=>dl('drezafx-backup.json',new Blob([JSON.stringify({s:S,dr:DR,tr:TR})],{type:'application/json'}));
@@ -672,7 +720,7 @@ if(cloud){$('#acEmail').textContent=cloud.email||'Signed in';$('#acSync').textCo
  /* another device changed something: update this screen straight away */
  cloud.listen({
   s:o=>{const wl0=S.wl.join();if(o.theme)S.theme=o.theme;if(Array.isArray(o.wl))S.wl=o.wl.filter(x=>CAT[x]);
-   if(o.months&&o.months!=S.months){S.months=o.months;$('#stMo').value=S.months;load()}
+   if(o.months&&o.months!=S.months){S.months=o.months;rangeUI();load()}
    ls.s('s',S);theme();rWL();if(S.wl.join()!=wl0)wlr()},
   dr:o=>{DR=o;SEL=null;hs.u=[];hs.r=[];ls.s('dr',DR)},
   tr:o=>{TR=o;ls.s('tr',TR);if(document.body.classList.contains('t-tr'))rTR()}});
