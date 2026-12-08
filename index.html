@@ -206,7 +206,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 </section>
 <div id="modal"><div class="mod"><h3><span>Add Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"><select aria-label="Exchange"><option>Deriv</option></select></div>
- <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button></div>
+ <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Indices">Indices</button></div>
  <div id="rows"></div></div></div>
 <div id="sheet"></div>
 <div id="toast" role="status"></div>
@@ -225,6 +225,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
  <div class="or">or</div>
  <button class="gbtn" id="aGg" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
 </div></div>
+<script src="currency-index.js"></script>
 <script>
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{if(JSON.parse(localStorage.getItem('dzfx.s')).theme=='light')document.body.classList.add('light')}catch(e){}
@@ -240,8 +241,11 @@ const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AU
 const CAT={};
 'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF'.split(' ').forEach(s=>CAT[s]={n:CN[s.slice(0,3)]+' / '+CN[s.slice(3)],c:'Forex',d:'frx'+s});
 CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:'Bitcoin / U.S. Dollar',c:'Crypto',d:'cryBTCUSD'};
-const PR=s=>s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
-const PIP=s=>s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
+for(const k in CIDX.LIST)CAT[k]={n:CIDX.LIST[k].n,c:'Indices',idx:CIDX.LIST[k]};
+/* is this symbol available? an index needs all its pairs (USDSEK has a backup source) */
+const has=(s,set)=>!set||(CAT[s].idx?Object.keys(CAT[s].idx.w).every(p=>p=='USDSEK'||set.has('frx'+p)):set.has(CAT[s].d));
+const PR=s=>CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
+const PIP=s=>CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 /* ===== STORE ===== */
 const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;      // the signed-in user (null = cloud sync not set up yet)
 const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';                        // every account keeps its own copy on the device
@@ -296,13 +300,40 @@ addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persis
 const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
 function ready(){load().then(wlr);
  send({active_symbols:'brief',product_type:'basic'}).then(r=>{const first=!AV;AV=new Set(r.active_symbols.map(x=>x.symbol));
-  const miss=Object.keys(CAT).filter(k=>!AV.has(CAT[k].d));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
+  const miss=Object.keys(CAT).filter(k=>!has(k,AV));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
 /* download candles for one pair; if an older page fails we keep what we already have */
-async function hist(sym,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
+async function hist(sym,g,days,my){return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my):phist(CAT[sym].d,g,days,my)}
+async function phist(code,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
  for(let i=0;i<40;i++){if(my!=tok)return out;let r;
-  try{r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count:5000},2e4)}catch(e){if(i==0)throw e;break}
+  try{r=await send({ticks_history:code,style:'candles',granularity:g,end,count:5000},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
   out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
+/* ===== CURRENCY INDICES ===== */
+const FINE={300:60,900:300,1800:300,3600:900,7200:1800,14400:3600,86400:14400};   // smaller candles used to draw index wicks
+let IX={};                                                                         // latest price of each pair in the open index
+/* Deriv first; if it has no USDSEK, use Frankfurter's daily reference rate (previous day, so replay never sees ahead) */
+async function leg(p,g,days,my){
+ try{const c=await phist('frx'+p,g,days,my);if(c.length)return c}catch(e){if(p!='USDSEK')throw e}
+ if(p!='USDSEK')throw{message:'No data for '+p};
+ const from=new Date(Date.now()-(days+15)*864e5).toISOString().slice(0,10);
+ const r=await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=SEK&from='+from);if(!r.ok)throw{message:'No USDSEK data'};
+ return uniq((await r.json()).map(x=>{const v=+x.rate;return{time:Date.parse(x.date)/1e3+864e2,open:v,high:v,low:v,close:v}}))}
+async function ihist(def,g,days,my){const pairs=Object.keys(def.w),series={};
+ for(const p of pairs){series[p]=await leg(p,FINE[g],days,my);if(my!=tok)return[]}
+ const start=Math.max(...pairs.filter(p=>p!='USDSEK').map(p=>series[p].length?series[p][0].time:Infinity));
+ return CIDX.build(def,series,g).filter(c=>c.time>=start-start%g)}
+/* start live updates for an index: one stream per pair */
+async function isub(def,g,my){IX={};
+ for(const p in def.w){if(my!=tok)return;
+  try{const r=await send({ticks_history:'frx'+p,style:'candles',granularity:g,end:'latest',count:1,subscribe:1});
+   const c=r.candles&&r.candles[0];if(c&&my==tok&&!IX[p])IX[p]=+c.close}
+  catch(e){if(p=='USDSEK'&&my==tok){const a=await leg(p,86400,10,my).catch(()=>[]);if(a.length&&my==tok)IX[p]=a[a.length-1].close}}}}
+function ilive(o){const def=CAT[S.sym].idx,p=String(o.symbol).slice(3);if(!RAW.length||!(p in def.w)||+o.granularity!=TF[S.tf])return;
+ IX[p]=+o.close;const v=CIDX.value(def,IX);if(v==null)return;
+ const time=+o.open_time,l=RAW[RAW.length-1];if(time<l.time-l.time%TF[S.tf])return;
+ if(time>l.time)RAW.push({time,open:v,high:v,low:v,close:v});else{l.high=Math.max(l.high,v);l.low=Math.min(l.low,v);l.close=v}
+ paint(v)}
+function paint(price){D=S.tf=='1W'?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 function agg(a){const o=[];a.forEach(c=>{const w=c.time-c.time%864e2-((new Date(c.time*1e3).getUTCDay()+6)%7)*864e2,l=o[o.length-1];
@@ -325,16 +356,20 @@ async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],days0=tf=='1W'?7
    if(keep)reload(keep);else view();
    hdr();setLd('');loading=0;
    send({forget_all:'candles'}).catch(()=>{});
-   send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
+   if(CAT[sym].idx)isub(CAT[sym].idx,g,my);else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
   catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
  loading=0;const m="Couldn't load "+sym+' '+tf;if(had)toast(m+' — showing saved candles');else setLd(m,1)}
-function live(o){if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
+function live(o){if(loading)return;if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
  if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
- D=S.tf=='1W'?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=c.close;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
+ paint(c.close)}
 async function wlr(){if(wlBusy)return;wlBusy=1;
  try{for(const s of S.wl){while(loading&&ok)await wait(400);if(!ok)break;
-  try{const r=await send({ticks_history:CAT[s].d,style:'candles',granularity:86400,end:'latest',count:2}),c=r.candles;
+  try{let c;
+   if(CAT[s].idx){const def=CAT[s].idx,series={};
+    for(const p in def.w)series[p]=await leg(p,86400,10,tok);
+    c=CIDX.build(def,series,86400).slice(-2)}
+   else c=(await send({ticks_history:CAT[s].d,style:'candles',granularity:86400,end:'latest',count:2})).candles;
    if(c&&c.length)Q[s]={p:+c[c.length-1].close,pc:c.length>1?+c[0].close:+c[0].open};rWL()}catch(e){}}}
  finally{wlBusy=0}}
 setInterval(wlr,6e4);
@@ -369,7 +404,7 @@ function reload(k){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay star
  ts.setVisibleLogicalRange({from,to})}
 function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||D[n-1];if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
- const hh=`<b>${CAT[S.sym].n} · ${S.tf} · Deriv</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> <span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
+ const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> <span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
 chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
 setInterval(()=>{$('#clock').textContent=new Date().toISOString().slice(0,19).replace('T',' ')+' UTC';
  const e=$('#cd'),l=D[D.length-1];if(!e||!l||R.on||S.tf=='1W')return;const g=TF[S.tf],left=l.time+g-Date.now()/1e3;
@@ -579,8 +614,8 @@ $('#bCam').onclick=()=>{try{const c=chart.takeScreenshot();shotDraw(c);c.toBlob(
 /* Add Symbol modal */
 let cat='All';
 function rM(){const q=$('#q').value.trim().toUpperCase();$$('#chips .b').forEach(b=>b.classList.toggle('on',b.dataset.c==cat));
- $('#rows').innerHTML=Object.keys(CAT).filter(s=>(cat=='All'||CAT[s].c==cat)&&(!AV||AV.has(CAT[s].d))&&(!q||s.includes(q)||CAT[s].n.toUpperCase().includes(q)))
- .map(s=>`<div class="row" data-s="${s}"><b>${s}</b><span class="mu">${CAT[s].n.toUpperCase()}</span><span>${CAT[s].c}</span><span>Deriv</span>${S.wl.includes(s)?'<i class="ph ph-trash" data-rm="1" aria-label="Remove"></i>':'<i></i>'}</div>`).join('')}
+ $('#rows').innerHTML=Object.keys(CAT).filter(s=>(cat=='All'||CAT[s].c==cat)&&has(s,AV)&&(!q||s.includes(q)||CAT[s].n.toUpperCase().includes(q)))
+ .map(s=>`<div class="row" data-s="${s}"><b>${s}</b><span class="mu">${CAT[s].n.toUpperCase()}</span><span>${CAT[s].c}</span><span>${CAT[s].idx?'Calc.':'Deriv'}</span>${S.wl.includes(s)?'<i class="ph ph-trash" data-rm="1" aria-label="Remove"></i>':'<i></i>'}</div>`).join('')}
 const openM=()=>{$('#modal').style.display='flex';$('#q').value='';cat='All';rM();$('#q').focus()},closeM=()=>$('#modal').style.display='none';
 $('#sb').onclick=$('#wlAdd').onclick=openM;$('#mX').onclick=closeM;$('#modal').onclick=e=>{if(e.target.id=='modal')closeM()};
 $('#q').oninput=rM;$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;rM()}};
