@@ -407,10 +407,19 @@ async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sy
    if(CAT[sym].idx)isub(CAT[sym].idx,g,my);else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
   catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
  loading=0;const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles')}else setLd(m,1)}
-function live(o){if(loading)return;if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
+let lastLive=0,pollBusy=0;
+function live(o,fromPoll){if(loading)return;if(!fromPoll&&+o.granularity==TF[S.tf])lastLive=Date.now();if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
  if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
  paint(c.close)}
+/* backup for the live stream: if no live candle has arrived for 4 seconds, ask for the newest candle every 2 seconds, so the chart keeps moving */
+async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||Date.now()-lastLive<4e3)return;
+ pollBusy=1;const my=tok,sym=S.sym,g=TF[S.tf],def=CAT[sym].idx,codes=def?Object.keys(def.w).map(p=>'frx'+p):[CAT[sym].d];
+ try{for(const code of codes){const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count:1},8e3);
+   if(my!=tok||loading)break;const c=r.candles&&r.candles[r.candles.length-1];
+   if(c)live({symbol:code,granularity:g,open_time:c.epoch,open:c.open,high:c.high,low:c.low,close:c.close},1)}}
+ catch(e){}finally{pollBusy=0}}
+setInterval(poll,2e3);
 async function wlr(){if(wlBusy)return;wlBusy=1;
  try{for(const s of S.wl){while(loading&&ok)await wait(400);if(!ok)break;
   try{let c;
