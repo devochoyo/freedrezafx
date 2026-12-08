@@ -235,7 +235,8 @@ try{if(JSON.parse(localStorage.getItem('dzfx.s')).theme=='light')document.body.c
 window.__boot=()=>{'use strict';
 /* ===== CONFIG ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const TF={'5m':300,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'1D':86400,'1W':86400};
+const TF={'1m':60,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'8h':28800,'1D':86400,'1W':86400,'1M':86400,'1Y':86400};
+const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candles
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
 const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar'};
 const CAT={};
@@ -310,7 +311,7 @@ async function phist(code,g,days,my){const min=Date.now()/1e3-days*864e2;let out
   const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
   if(out.length&&c.length&&c[0].time>=out[0].time)break;out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
 /* ===== CURRENCY INDICES ===== */
-const FINE={300:60,900:300,1800:300,3600:900,7200:1800,14400:3600,86400:86400};   // smaller candles used to draw index wicks
+const FINE={60:60,180:60,300:60,600:300,900:300,1800:300,3600:900,7200:1800,14400:3600,28800:3600,86400:86400};   // smaller candles used to draw index wicks
 let IX={};                                                                         // latest price of each pair in the open index
 /* Deriv first; if it has no USDSEK, use Frankfurter's daily reference rate (previous day, so replay never sees ahead) */
 async function leg(p,g,days,my){
@@ -334,18 +335,19 @@ function ilive(o){const def=CAT[S.sym].idx,p=String(o.symbol).slice(3);if(!RAW.l
  const time=+o.open_time,l=RAW[RAW.length-1];if(time<l.time-l.time%TF[S.tf])return;
  if(time>l.time)RAW.push({time,open:v,high:v,low:v,close:v});else{l.high=Math.max(l.high,v);l.low=Math.min(l.low,v);l.close=v}
  paint(v)}
-function paint(price){D=S.tf=='1W'?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
+function paint(price){D=isAg(S.tf)?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
-function agg(a){const o=[];a.forEach(c=>{const w=c.time-c.time%864e2-((new Date(c.time*1e3).getUTCDay()+6)%7)*864e2,l=o[o.length-1];
- if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close;if(!c.color){delete l.color;delete l.borderColor;delete l.wickColor}}else o.push(Object.assign({},c,{time:w}))});return o}
+function agg(a){const o=[],tf=S.tf;a.forEach(c=>{const d=new Date(c.time*1e3);
+ const w=tf=='1M'?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3:tf=='1Y'?Date.UTC(d.getUTCFullYear(),0,1)/1e3:c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2,l=o[o.length-1];
+ if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close;if(!c.ref)delete l.ref}else o.push(Object.assign({},c,{time:w}))});return o}
 /* ===== SAVED CANDLES (IndexedDB) ===== */
 const idb=new Promise(res=>{try{const q=indexedDB.open('dzfx-candles',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=q.onblocked=()=>res(null)}catch(e){res(null)}});
 const dbGet=k=>idb.then(db=>new Promise(res=>{if(!db)return res(null);try{const q=db.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}}));
 const dbPut=(k,v)=>idb.then(db=>{try{if(db)db.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}});
 /* newer candles replace saved ones with the same time; real candles replace grey ones */
 function merge(a,b){const m=new Map(a.map(c=>[c.time,c]));b.forEach(c=>m.set(c.time,c));return[...m.values()].sort((x,y)=>x.time-y.time)}
-/* older daily history from ECB reference rates (one rate a day: grey bodies, no real wicks) */
+/* older daily history from ECB reference rates (one rate a day: normal colours, no real wicks) */
 async function older(sym,from,to){
  const def=CAT[sym].idx,pairs=def?Object.keys(def.w):[sym],ccy=[...new Set(pairs.flatMap(p=>[p.slice(0,3),p.slice(3)]))];
  if(!ccy.every(c=>CN[c]||c=='SEK'))return[];
@@ -358,32 +360,33 @@ async function older(sym,from,to){
   pairs.forEach(p=>px[p]=u[p.slice(3)]/u[p.slice(0,3)]);
   const v=def?CIDX.value(def,px):px[sym];if(!(v>0)||time>=to)return;
   const o=prev==null?v:prev;prev=v;
-  out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,color:'#787b86',borderColor:'#787b86',wickColor:'#787b86'})});
+  out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
  return out}
 function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
 async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
- /* history per timeframe: short on low timeframes so they stay fast, long on 1D and 1W */
- const want=S.months*30.5,cap=g<=300?30:g<=1800?90:g<86400?366:1830;
- const days0=tf=='1W'?Math.max(730,want):g<=300?30:Math.min(want,cap);
+ /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
+ const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:1830;
+ const days0=tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap);
  /* horizontal lines only need a price, so they never force a bigger download */
  const first=(DR[sym]||[]).filter(d=>d.k!='hl').reduce((m,d)=>Math.min(m,d.a.t,d.b?d.b.t:m),1e12);
  const days=Math.ceil(Math.min(cap,Math.max(days0,R.on?(now-R.ts)/864e2+3:0,first<1e12?(now-first)/864e2+2:0)));
  $('#sb span').textContent=sym;mbl();
  if(shown!=key){if(shown&&RAW.length)CACHE[shown]=RAW;
-  RAW=CACHE[key]||[];D=tf=='1W'?agg(RAW):RAW;shown=key;ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});view();hdr()}
+  RAW=CACHE[key]||[];D=isAg(tf)?agg(RAW):RAW;shown=key;ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});view();hdr()}
  loading=1;setLd(D.length?'':'Loading '+sym+'…');
  const store=sym+'|'+g,saved=await dbGet(store);if(my!=tok)return;
+ if(saved)saved.c=saved.c.map(c=>c.color?{time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,ref:1}:c);   // saved grey candles become normal red/green ones
  const show=raw=>{const keep=D.length?snapRange():null;
-  RAW=raw;CACHE[key]=raw;D=tf=='1W'?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
+  RAW=raw;CACHE[key]=raw;D=isAg(tf)?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
   if(keep)reload(keep);else view();hdr();setLd('')};
  const trim=a=>a.filter(c=>c.time>=now-(days+7)*864e2);
  if(saved&&!RAW.length){const a=trim(saved.c);if(a.length)show(a)}
  for(let n=0;n<4;n++){
   try{
-   const real=saved?saved.c.filter(c=>!c.color):[],covered=real.length&&saved.days>=days;
+   const real=saved?saved.c.filter(c=>!c.ref):[],covered=real.length&&saved.days>=days;
    let all,done=days;
    if(covered){                       /* download only what is new */
     const fresh=await hist(sym,g,Math.ceil((now-real[real.length-1].time)/864e2)+4,my);if(my!=tok)return;
@@ -449,10 +452,10 @@ function reload(k){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay star
  ts.setVisibleLogicalRange({from,to})}
 function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||D[n-1];if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
- const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> ${c.color?'<span class="mu">· Daily reference rate, no true wicks</span> ':''}<span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
-chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{color:c.color,time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
+ const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> ${c.ref?'<span class="mu">· Daily reference rate, no true wicks</span> ':''}<span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
+chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{ref:c.ref,time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
 setInterval(()=>{$('#clock').textContent=new Date().toISOString().slice(0,19).replace('T',' ')+' UTC';
- const e=$('#cd'),l=D[D.length-1];if(!e||!l||R.on||S.tf=='1W')return;const g=TF[S.tf],left=l.time+g-Date.now()/1e3;
+ const e=$('#cd'),l=D[D.length-1];if(!e||!l||R.on||isAg(S.tf))return;const g=TF[S.tf],left=l.time+g-Date.now()/1e3;
  e.textContent=left>0?'⏱ '+[left/3600|0,left%3600/60|0,left%60|0].map((v,i)=>i?String(v).padStart(2,'0'):v).join(':'):(-left>g?'· Market closed':'')},1e3);
 /* ===== DRAWINGS + POSITIONS ===== */
 const cvEl=$('#cv'),ov=$('#ovl');let ctx=ov.getContext('2d'),W=0,H=0,tool=null,tmp=null,SEL=null,drag=null,down=null;
@@ -463,7 +466,7 @@ LK(0);
 let TOL=7,pan=null,gl=null;const touches=new Set(),GAIN=1.4; // GAIN = how many times faster the chart moves than your finger
 new ResizeObserver(()=>{const r=devicePixelRatio||1;W=cvEl.clientWidth;H=cvEl.clientHeight;ov.width=W*r;ov.height=H*r;ctx.setTransform(r,0,0,r,0,0)}).observe(cvEl);
 const L_=()=>DR[S.sym]||[];
-const iv=()=>S.tf=='1W'?604800:TF[S.tf];
+const iv=()=>S.tf=='1W'?604800:S.tf=='1M'?2629800:S.tf=='1Y'?31557600:TF[S.tf];
 /* x pixel -> time; beyond the last candle (or before the first) the time is extrapolated, so shapes can be drawn in the empty space */
 const T=x=>{const n=N();if(!n||!D[n-1])return null;const t=ts.coordinateToTime(x);if(t!=null)return t;const lg=ts.coordinateToLogical(x);if(lg==null)return D[n-1].time;return Math.round(lg>=n-1?D[n-1].time+(lg-(n-1))*iv():D[0].time+lg*iv())};
 /* the chart library returns 0 for fractional bar positions outside the data, so interpolate between the two whole bars instead */
