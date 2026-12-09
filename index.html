@@ -355,9 +355,11 @@ async function older(sym,from,to){
  const def=CAT[sym].idx,pairs=def?Object.keys(def.w):[sym],ccy=[...new Set(pairs.flatMap(p=>[p.slice(0,3),p.slice(3)]))];
  if(!ccy.every(c=>CN[c]||c=='SEK'))return[];
  const day=t=>new Date(t*1e3).toISOString().slice(0,10);
- const r=await fetch(`https://api.frankfurter.dev/v2/rates?providers=ecb&base=USD&quotes=${ccy.filter(c=>c!='USD')}&from=${day(from)}&to=${day(to)}`);
- if(!r.ok)throw{message:'No older history'};
- const days={};(await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate);
+ const q=ccy.filter(c=>c!='USD'),days={},step=4*365*864e2;   // 4-year pieces, each retried, so a long range cannot fail as one big request
+ for(let a=from;a<to;a+=step){const b=Math.min(to,a+step);let r;
+  for(let n=0;n<3;n++){r=await fetch(`https://api.frankfurter.dev/v2/rates?providers=ecb&base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`);if(r.ok||r.status<500)break;await wait(1500*(n+1))}
+  if(!r.ok)throw{message:'No older history'};
+  (await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
  const out=[];let prev=null;
  Object.keys(days).sort().forEach(d=>{const u=days[d],time=Date.parse(d)/1e3,px={};
   pairs.forEach(p=>px[p]=u[p.slice(3)]/u[p.slice(0,3)]);
@@ -371,7 +373,7 @@ function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textCon
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
 async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
  /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
- const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:1830;
+ const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
  const days0=tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap);
  /* horizontal lines only need a price, so they never force a bigger download */
  const first=(DR[sym]||[]).filter(d=>d.k!='hl').reduce((m,d)=>Math.min(m,d.a.t,d.b?d.b.t:m),1e12);
@@ -698,7 +700,7 @@ function rTR(){const t=TR,w=t.filter(x=>x.r>0),l=t.filter(x=>x.r<=0),sum=a=>a.re
  $$('[data-del]').forEach(b=>b.onclick=()=>{TR=TR.filter(x=>String(x.id)!=b.dataset.del);save();rTR()})}
 /* Settings */
 function rangeUI(u){u=u||(S.months>12?'y':'m');$('#stUn').value=u;
- $('#stMo').innerHTML=(u=='y'?[1,2,3,4,5]:[1,3,6,12]).map(n=>`<option value="${u=='y'?n*12:n}">${n} ${u=='y'?'year':'month'}${n>1?'s':''}</option>`).join('');$('#stMo').value=S.months}
+ $('#stMo').innerHTML=(u=='y'?[1,2,3,4,5,6,7,8,9,10]:[1,3,6,12]).map(n=>`<option value="${u=='y'?n*12:n}">${n} ${u=='y'?'year':'month'}${n>1?'s':''}</option>`).join('');$('#stMo').value=S.months}
 $('#stApp').value=S.app;rangeUI();
 $('#stUn').onchange=e=>{const u=e.target.value;S.months=u=='y'?12:6;rangeUI(u);save();load()};
 $('#stApp').onchange=e=>{S.app=e.target.value.trim();save();ok&&ws.close()};
