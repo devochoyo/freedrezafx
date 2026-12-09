@@ -145,7 +145,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 #bottom{position:relative;grid-column:2;grid-row:3;border-top:1px solid var(--bd);background:var(--pn);display:flex;flex-direction:column;min-height:0}
 #foot{grid-column:2;grid-row:4;display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-top:1px solid var(--bd);color:var(--mu);font-size:12.5px}
 #side{grid-column:3;grid-row:2/5;border-left:1px solid var(--bd);background:var(--pn);padding:14px;display:flex;flex-direction:column;gap:11px;overflow-y:auto;overflow-x:hidden;min-width:0}#side>*{min-width:0;max-width:100%;flex:none}
-#m2,#sheet,#mbar{display:none}
+#m2,#dock,#dkTab{display:none}
 .bk{border:1px solid var(--bd)}
 .pbd{border:1px solid #10b98180;color:var(--ac);background:#10b98118;font-weight:700;font-size:11px;letter-spacing:.3px;padding:3px 8px;border-radius:5px;flex:none}
 .box{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:3px 10px;line-height:1.15;flex:none}
@@ -214,17 +214,36 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 #side,#bottom,#foot{display:none}
 #sim{top:28px;left:8px;right:auto;height:38px}
 #clk{font-size:11px}
-#sheet{display:block;position:static;left:auto;right:auto;bottom:auto;z-index:auto;order:4;flex:none;background:var(--pn);border-top:1px solid var(--bd);border-radius:20px 20px 0 0;padding:8px 16px 4px;max-height:96px;overflow:hidden;transition:max-height .25s}
-#sheet.open{max-height:max(96px,min(60vh,calc(100dvh - 350px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));overflow:auto}
-#sheet .gr{width:44px;height:5px;border-radius:3px;background:var(--bd);margin:0 auto 10px;cursor:pointer}
-.sm{display:flex;justify-content:space-between;align-items:center;gap:10px}.sm .nm{font-size:17px;font-weight:700;display:flex;gap:8px;align-items:center}.sm small{display:block;color:var(--mu);font-size:12px;margin-top:3px}.sm .pl{font-size:19px;font-weight:700;text-align:right}
-.sw{text-align:center;color:var(--mu);font-size:12px;padding:8px 0}
-#sheet .tabs{padding:0;margin-top:2px}
+/* ---- compact trade dock (phones): one slim handle line + one slim buy/sell row ---- */
+#dock{display:block;order:4;flex:none;position:relative;z-index:5;background:var(--pn);border-top:1px solid var(--bd);border-radius:14px 14px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.28)}
+body.dkh #dock{display:none}
+#dkTab{order:4;flex:none;height:18px;position:relative;background:var(--pn);border-top:1px solid var(--bd);border-radius:10px 10px 0 0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.dkh #dkTab{display:block}
+.gp{position:absolute;left:50%;top:6px;width:34px;height:4px;margin-left:-17px;border-radius:3px;background:var(--mu);opacity:.45}
+#dkTab .gp{top:7px}
+#dkh{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:11px 14px 0;font-size:11.5px;font-weight:600;color:var(--mu);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}
+#dkh .gp{top:5px}
+#dkL{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#dkL.has{color:var(--tx)}
+#dkP{font-weight:700;font-size:12px;white-space:nowrap}
+#dkC{font-size:13px;flex:none;transition:transform .2s}#dock.op #dkC{transform:rotate(180deg)}
+#dkx{max-height:0;overflow:hidden;padding:0 14px;transition:max-height .22s ease}
+#dkx.open{max-height:min(36vh,280px);overflow:auto;overscroll-behavior:contain}
+#dkx .tabs{padding:0;height:34px}#dkx .tabs>button[data-t]{height:34px;padding:0 12px;font-size:12.5px}
+#dkx .mr{padding:8px 0}#dkx .empty{padding:12px 0}
+#mbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:3px 10px 8px}
+.tb{height:40px;min-width:0;border-radius:10px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);transition:transform .08s,filter .08s}
+.tb:active{transform:scale(.97);filter:brightness(1.12)}
+.tb small{font-size:9px;letter-spacing:.7px;font-weight:700;opacity:.85}
+.tb b{font-size:clamp(13px,4.2vw,16px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tb.sell{background:var(--dn)}.tb.buy{background:var(--up)}
+.ml{display:flex;align-items:center;height:40px;background:var(--bg);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.ml button{width:30px;height:100%;font-size:19px;font-weight:600;color:var(--mu);display:grid;place-items:center}.ml button:active{background:var(--pn);color:var(--tx)}
+.ml .lc{display:flex;flex-direction:column;align-items:center;width:50px}
+.ml .lc i{font-style:normal;font-size:8px;letter-spacing:.6px;font-weight:700;color:var(--mu);line-height:1;margin-top:3px}
+.ml input{width:100%;height:auto;border:0;border-radius:0;background:none;text-align:center;font-size:16px;font-weight:700;padding:0;line-height:1.15}
+#toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 .mr{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);font-weight:500}
-#mbar{display:grid;order:5;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 10px 10px;background:var(--pn);border-top:1px solid var(--bd);flex:none}
-#mbar .tile{height:54px;min-width:0;text-align:center;padding:6px 4px}#mbar .tile b{font-size:clamp(13px,4.2vw,20px);white-space:nowrap}
-.ml{text-align:center;font-size:11px;color:var(--mu);font-weight:600;letter-spacing:.4px}.ml div{display:flex;gap:5px;margin-top:4px}
-.ml button,.ml input{height:40px;background:var(--bg);border:1px solid var(--bd);border-radius:8px}.ml button{width:32px;font-size:18px}.ml input{width:46px;text-align:center;font-size:16px;font-weight:600;padding:0}
 .mk{align-items:flex-end}.dlg{width:100%;border-radius:22px 22px 0 0;padding:14px 20px 26px}.grab{display:block}
 }
 @media(max-width:380px){
@@ -299,11 +318,14 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <div class="rr"><span class="mu">Risk / Reward</span><b id="rr">–</b></div>
   <div class="card"><div><span>Balance</span><b id="s1"></b></div><div><span>Equity</span><b id="s2"></b></div><div><span>Floating P/L</span><b id="s3"></b></div><div><span>Margin used</span><b id="s4"></b></div><div><span>Free margin</span><b id="s5"></b></div></div>
  </aside>
- <div id="sheet"><div class="gr" id="gr"></div><div id="sm"></div><div class="sw" id="sw">Tap the bar above for all positions and history</div>
-  <div class="tabs"><button data-t="pos">Positions</button><button data-t="pen">Pending</button><button data-t="his">History</button></div><div id="ml"></div></div>
- <div id="mbar"><button class="tile sell" id="mSell"><small>SELL</small><b id="msp">–</b></button>
-  <div class="ml">LOT SIZE<div><button id="mlm" aria-label="Less">−</button><input id="mlot" inputmode="decimal"><button id="mlp" aria-label="More">+</button></div></div>
-  <button class="tile buy" id="mBuy"><small>BUY</small><b id="mbp">–</b></button></div>
+ <div id="dock">
+  <div id="dkh" role="button" aria-label="Trades panel. Tap to expand. Double tap or hold to hide."><span class="gp"></span><span id="dkL">No open positions</span><span class="sp"></span><span id="dkP"></span><i class="ph ph-caret-up" id="dkC"></i></div>
+  <div id="dkx"><div class="tabs"><button data-t="pos">Positions</button><button data-t="pen">Pending</button><button data-t="his">History</button></div><div id="ml"></div></div>
+  <div id="mbar"><button class="tb sell" id="mSell"><small>SELL</small><b id="msp">–</b></button>
+   <div class="ml"><button id="mlm" aria-label="Less lots">−</button><div class="lc"><i>LOT</i><input id="mlot" inputmode="decimal" aria-label="Lot size"></div><button id="mlp" aria-label="More lots">+</button></div>
+   <button class="tb buy" id="mBuy"><small>BUY</small><b id="mbp">–</b></button></div>
+ </div>
+ <div id="dkTab" role="button" aria-label="Show trades panel. Double tap or hold."><span class="gp"></span></div>
 </div>
 <div id="modal"><div class="mod"><h3><span>Change Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"></div>
@@ -406,13 +428,13 @@ if(cloud&&cloud.data&&cloud.data.pt&&!((PT.u||0)>(cloud.data.pt.u||0)))PT=cloud.
 const mainS=(cloud&&cloud.data&&cloud.data.s)||lsg('s',{});
 const A=Object.assign({bal:10000},PT.a||{});
 let POS=PT.pos||[],PEN=PT.pen||[],HIS=PT.his||[],DR=PT.dr||{},NID=PT.nid||1;
-let S=Object.assign({sym:'EURUSD',tf:'1h',theme:mainS.theme||'dark',hide:0,lot:.1,mode:'mkt',slp:20,tpp:40,sp:15},PT.s||{});
+let S=Object.assign({sym:'EURUSD',tf:'1h',theme:mainS.theme||'dark',hide:0,lot:.1,mode:'mkt',slp:20,tpp:40,sp:15,dk:0},PT.s||{});
 if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
 let simT=PT.t||0;
 /* the clock may never be earlier than the newest trade event, otherwise replaying the gap can hit stop loss / take profit on a trade that did not exist yet */
 const lastEvt=()=>Math.max(0,...POS.map(p=>+p.t||0),...PEN.map(o=>+o.t||0),HIS[0]?+HIS[0].tc||0:0);
 if(simT<lastEvt())simT=lastEvt();
-const snapPT=()=>({u:Date.now(),a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh}});
+const snapPT=()=>({u:Date.now(),a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh,dk:S.dk}});
 function persist(){const o=snapPT();lss('pt',o);if(cloud)cloud.save('pt',o)}
 const persistLocal=()=>lss('pt',snapPT());
 const save=persist;
@@ -432,7 +454,7 @@ function applyCloudPT(remote){
   if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
   if(Number.isFinite(+remote.t)&&+remote.t>0)simT=+remote.t;
   if(simT<lastEvt())simT=lastEvt();
-  speed=S.sp||15;theme();symUI();tfUI();spUI();
+  speed=S.sp||15;document.body.classList.toggle('dkh',!!S.dk);theme();symUI();tfUI();spUI();
   ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
  }
  lss('pt',remote);syncLines();ui(1);
@@ -454,7 +476,7 @@ const fdt=t=>{const d=new Date(t*1e3);return d.getUTCDate()+' '+MO[d.getUTCMonth
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 
 /* ===== CHART ===== */
-const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:30}});
+const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:30,minBarSpacing:1.2}});
 const ser=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false}),ts=chart.timeScale();
 
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
@@ -475,7 +497,7 @@ chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr
 const cvEl=$('#cv'),ov=$('#ovl');let ctx=ov.getContext('2d'),W=0,H=0,tool=null,tmp=null,SEL=null,drag=null,down=null;
 const hs={u:[],r:[]};
 /* lock chart pan/zoom while a finger or mouse is pressed for drawing or dragging a shape */
-const LK=on=>{const v=!on;chart.applyOptions({handleScroll:{mouseWheel:v,pressedMouseMove:v,horzTouchDrag:false,vertTouchDrag:v},handleScale:{mouseWheel:v,pinch:v,axisPressedMouseMove:v,axisDoubleClickReset:v}})};
+const LK=on=>{const v=!on;chart.applyOptions({handleScroll:{mouseWheel:v,pressedMouseMove:v,horzTouchDrag:false,vertTouchDrag:false},handleScale:{mouseWheel:v,pinch:v,axisPressedMouseMove:v,axisDoubleClickReset:v}})};
 LK(0);
 let TOL=7,pan=null,gl=null;const touches=new Set(),GAIN=1.4; // GAIN = how many times faster the chart moves than your finger
 new ResizeObserver(()=>{const r=devicePixelRatio||1;W=cvEl.clientWidth;H=cvEl.clientHeight;ov.width=W*r;ov.height=H*r;ctx.setTransform(r,0,0,r,0,0)}).observe(cvEl);
@@ -568,7 +590,7 @@ const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;chart.priceScale('right').applyOptions({autoScale:true});ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
-function loop(){requestAnimationFrame(loop);stepPan();jbUpd();
+function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
  const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,SIGX()]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
@@ -617,9 +639,21 @@ addEventListener('pointermove',e=>{
  if(drag){dragMove(p);return}
  if(!tool&&!R.pick&&cvEl.contains(e.target)&&!e.target.closest('#fb')){const h=onAxis(p)?'':handleAt(p.x,p.y)||(hit(p.x,p.y)?'move':'');cvEl.style.cursor=h=='move'?'move':h?'pointer':''}});
 /* chart movement is applied once per frame, right before the drawings are painted, so both always stay in step */
-function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width();ts.setVisibleLogicalRange({from:pan.from-pan.dx*k,to:pan.to-pan.dx*k})}
+/* the view can never leave the candles: at least 30% of the screen always shows data, so a flick or a small drag can no longer carry you into empty space */
+function clampR(a,b){const n=N();if(!n)return[a,b,0];const sp=Math.max(1,b-a),m=Math.min(sp*.3,n),hi=n-1-m;let hit=0;
+ if(a>hi){a=hi;b=a+sp;hit=1}if(b<m){b=m;a=b-sp;hit=1}return[a,b,hit]}
+function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=clampR(pan.from-pan.dx*k,pan.to-pan.dx*k);ts.setVisibleLogicalRange({from:w[0],to:w[1]})}
  else if(gl){const now=performance.now(),dt=Math.min(50,now-gl.last),r=ts.getVisibleLogicalRange();gl.last=now;gl.v*=Math.pow(.88,dt/16);if(!r||Math.abs(gl.v)<.05){gl=null;return}
-  const k=GAIN*(r.to-r.from)/ts.width(),d=gl.v*dt*k;ts.setVisibleLogicalRange({from:r.from-d,to:r.to-d})}}
+  const k=GAIN*(r.to-r.from)/ts.width(),d=gl.v*dt*k,w=clampR(r.from-d,r.to-d);if(w[2])gl=null;ts.setVisibleLogicalRange({from:w[0],to:w[1]})}}
+/* pinch / wheel / anything else that pushes the view out of bounds is pulled back too */
+let clampBusy=0;ts.subscribeVisibleLogicalRangeChange(r=>{if(clampBusy||!r||(pan&&pan.on))return;const w=clampR(r.from,r.to);
+ if(Math.abs(w[0]-r.from)>.01||Math.abs(w[1]-r.to)>.01){clampBusy=1;try{ts.setVisibleLogicalRange({from:w[0],to:w[1]})}finally{clampBusy=0}}});
+/* safety net: if the candles ever sit outside the visible price range, switch the price scale back to automatic */
+let lostT=0,lostF=0;
+function isLost(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan.on)||drag||H<60)return false;
+ const a=Math.max(0,Math.ceil(r.from)),b=Math.min(n-1,Math.floor(r.to));if(b<a)return false;const st=Math.max(1,(b-a)>>4);
+ for(let i=a;;i=Math.min(b,i+st)){const c=D[i];if(c){const y1=Y(c.high),y2=Y(c.low);if(y1!=null&&y2!=null&&y2>=0&&y1<=H)return false}if(i>=b)break}return true}
+function lostTick(){if(++lostF%6)return;if(isLost()){const t=performance.now();if(!lostT)lostT=t;else if(t-lostT>450){lostT=0;chart.priceScale('right').applyOptions({autoScale:true})}}else lostT=0}
 addEventListener('pointerup',e=>{LK(0);touches.delete(e.pointerId);if(pan){const v=pan.on?pan.v:0;pan=null;if(Math.abs(v)>.5)gl={v:v*.6,last:performance.now()}}if(drag){drag=null;save();return}
  if(tmp&&tmp.dn){const p=P(e);if(Math.hypot(p.x-tmp.dn[0],p.y-tmp.dn[1])>8&&p.t!=null&&p.p!=null){snap();tmp.b={t:p.t,p:p.p};const d=tmp;delete d.dn;tmp=null;add(d);setTool(null);return}}
  if(down){const p=P(e);if(Math.hypot(p.x-down.x,p.y-down.y)<5)SEL=null;down=null}});
@@ -703,13 +737,31 @@ const gr=()=>TF[S.tf],bk=t=>t-t%gr();
 const PATH=c=>c.close>=c.open?[c.open,c.low,c.high,c.close]:[c.open,c.high,c.low,c.close];
 const noise=(t,k)=>{const x=Math.sin(t*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2-1};
 function pathAt(c,f){const p=PATH(c),s=f*3,i=Math.min(2,Math.floor(s)),u=s-i;let v=p[i]+(p[i+1]-p[i])*u;
- v+=(c.high-c.low)*.12*Math.min(1,f*4,(1-f)*4)*noise(c.time,Math.floor(f*600));return Math.min(c.high,Math.max(c.low,v))}
+ const u2=f*24,j2=Math.floor(u2),q=u2-j2,w2=q*q*(3-2*q);   /* smooth wobble: no random flicker from one frame to the next */
+ v+=(c.high-c.low)*.12*Math.min(1,f*4,(1-f)*4)*(noise(c.time,j2)*(1-w2)+noise(c.time,j2+1)*w2);return Math.min(c.high,Math.max(c.low,v))}
 const toC=x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close});
 function defStart(){const d=new Date(Date.now()-12*864e5);d.setUTCHours(8,0,0,0);const w=d.getUTCDay();if(w==6)d.setUTCDate(d.getUTCDate()+2);if(w==0)d.setUTCDate(d.getUTCDate()+1);return d.getTime()/1e3}
-/* download 1-minute candles starting at s (a window of about 3 days; empty weekend windows are skipped) */
-async function getM(sym,s,my){for(let i=0;i<4;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s>nowS-120)return[];const e=s+4800*60;
-  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':e,count:5000},2e4,my);
-  const c=(r.candles||[]).map(toC);if(c.length)return uniq(c);s=e+60}return[]}
+/* download 1-minute candles starting at s (about 2 days per request).
+   An empty or incomplete answer in the middle of a trading week is asked for again or filled in; it is never jumped over. */
+const SPAN=2880;let SKIP=0;
+const closedAt=(sym,t)=>{if(sym=='BTCUSD')return false;const d=new Date(t*1e3),w=d.getUTCDay(),h=d.getUTCHours()+d.getUTCMinutes()/60;return w==6||(w==5&&h>=21)||(w==0&&h<22)};
+async function fetchM(sym,s,e,my){const nowS=Date.now()/1e3,lo=Math.floor(s/60)*60;
+ const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':Math.floor(e),count:5000},2e4,my);
+ return uniq((r.candles||[]).map(toC)).filter(c=>c.time>=lo)}
+/* look for holes of more than 2 hours inside the trading week and ask for exactly that hole again */
+async function healM(sym,c,s,my){const seen=new Set();
+ for(let n=0;n<6;n++){let a=s,hole=null;
+  for(let i=0;i<c.length;i++){const b=c[i].time;if(b-a>7200&&!seen.has(a)&&!(closedAt(sym,a)&&b-a<=50*3600)){hole=[a,b];break}a=b+60}
+  if(!hole)break;seen.add(hole[0]);
+  try{const m=await fetchM(sym,hole[0],hole[1]-60,my);if(m.length)c=uniq(c.concat(m))}catch(e){if(my!=null&&my!=tok)break}}
+ return c}
+async function getM(sym,s,my){let miss=0;
+ for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s>nowS-120)return[];const e=s+SPAN*60;
+  const c=await fetchM(sym,s,e,my);if(c.length)return healM(sym,c,s,my);
+  if(closedAt(sym,s)&&closedAt(sym,e)){s=e+60;continue}              // a whole weekend with no trading: normal
+  if(++miss<=2){await wait(600*miss);continue}                        // empty answer on a trading day: ask again
+  s+=6*3600;SKIP=1}                                                    // data really is missing: creep past it in small steps, never by days
+ return null}
 const HTC={};
 async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g;if(g==60)return{ht:[],cut};
  const key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
@@ -732,7 +784,7 @@ function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi
 async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Loading '+S.sym+'…');
  try{await online();if(my!=tok)return false;
   const sym=S.sym,m=await getM(sym,t0-864e2,my);if(my!=tok)return false;
-  if(!m.length)throw{message:'nodata'};
+  if(!m||!m.length)throw{message:'nodata'};SKIP=0;
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
   let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
@@ -742,7 +794,9 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Load
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
   loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
- try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;if(!m.length)mDone=1;else M=M.concat(m.filter(c=>c.time>last.time));moreFail=0}
+ try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;
+  if(m===null){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail);if(moreFail>=5){mDone=1;toast('No more market data is available after this point')}return}
+  if(!m.length)mDone=1;else{M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
  catch(e){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail)}   // failed or rate-limited: wait a little before asking again, instead of asking every frame
  finally{mBusy=0}}
 /* ----- price walking: every move of the price from a to b is checked against stops, targets and pending orders ----- */
@@ -763,10 +817,10 @@ function advance(){for(let n=0;n<20000;n++){
   walkMinute(c,(simT-c.time)/60);return}}
 function stepSim(){const n0=D.length;unlive();advance();if(POS.length&&equity()<=0)closeAll('Stop out');liveApply();sync();hdr();
  const w=mi>=M.length&&!mDone?1:0;if(w!==waitOn){waitOn=w;setLd(w?'Loading more market data…':'')}
- if(D.length>n0&&!jbOn)try{ts.scrollToRealTime()}catch(e){}   // a new candle was added and you are watching the latest price: keep following it
 
  if(M.length-mi<1500&&!mBusy&&!mDone)more()}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.25,(now-lastF)/1e3);lastF=now;if(!ready_)return;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastF)/1e3);lastF=now;   /* a slow or lagging frame can never make the price leap: the market just runs a little slower */
+if(!ready_)return;
  if(playing){try{simT+=dt*speed;stepSim();errN=0}catch(e){console.error('sim',e);if(++errN>=3){errN=0;try{rebuild()}catch(x){console.error(x)}}}   // one bad step can never freeze the chart
   {const n=Date.now();if(n-lastLoc>1e3){lastLoc=n;try{persistLocal()}catch(e){}}if(n-lastSave>1e4){lastSave=n;try{persist()}catch(e){}}}}
  try{ui()}catch(e){console.error('ui',e)}}
@@ -824,6 +878,9 @@ function ui(force){const f=PR(S.sym),sp=SPR(S.sym),fl=floating(),eq=A.bal+fl,mg=
  [['lot','mlot']].forEach(([a,b])=>{if(document.activeElement!==$('#'+a))$('#'+a).value=S.lot.toFixed(2);if(document.activeElement!==$('#'+b))$('#'+b).value=S.lot.toFixed(2)});
  $$('#chp button').forEach(b=>b.classList.toggle('on',+b.dataset.l===S.lot));
  $$('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
+ {const n=POS.length,pn=PEN.length,one=n==1?POS[0]:null;
+  setT('dkL',one?one.side.toUpperCase()+' '+one.sym+' '+one.lot.toFixed(2):n?n+' open positions':pn?pn+' pending order'+(pn>1?'s':''):'No open positions');$('#dkL').className=n||pn?'has':'';
+  setT('dkP',n?sg(fl):'');$('#dkP').className=fl>=0?'up':'dn'}
  renderLists(force);updLive()}
 function renderLists(force){const sig=tab+'|'+S.sym+'|'+POS.map(p=>p.id+':'+p.sl+':'+p.tp).join()+'|'+PEN.map(o=>o.id).join()+'|'+HIS.length+(HIS[0]?HIS[0].id:'');
  if(!force&&sig===tsig)return;tsig=sig;
@@ -838,10 +895,7 @@ function renderLists(force){const sig=tab+'|'+S.sym+'|'+POS.map(p=>p.id+':'+p.sl
  $('#tbl').innerHTML=`<div class="tr2 h">${hd.map(h=>`<span>${h}</span>`).join('')}</div>`+(rows||'<div class="empty">Nothing here yet.</div>');
  $('#ml').innerHTML=list.map(p=>{const d=PR(p.sym),entry=tab=='pen'?p.price:p.e;
   return`<div class="mr">${badge(p.side)}<span>${p.lot.toFixed(2)} @ ${(+entry).toFixed(d)}</span><span class="sp"></span>${tab=='his'?`<b class="${p.pnl>=0?'up':'dn'}">${sg(p.pnl)}</b>`:tab=='pos'?`<b data-pl="${p.id}"></b>`:''}${tab=='his'?'':`<button class="cb" data-cl="${p.id}">${tab=='pen'?'Cancel':'Close'}</button>`}</div>`}).join('')||'<div class="empty">Nothing here yet.</div>';
- const ap=POS[POS.length-1],d=PR(S.sym);
- $('#sm').innerHTML=ap?`<div class="sm"><div><div class="nm">${ap.sym} ${badge(ap.side)} ${ap.lot.toFixed(2)}</div><small>Entry ${ap.e.toFixed(d)} · SL ${ap.sl?ap.sl.toFixed(d):'–'} · TP ${ap.tp?ap.tp.toFixed(d):'–'}</small></div><div><div class="pl" data-pl="${ap.id}"></div><button class="cb" style="margin:6px 0 0 auto" data-cl="${ap.id}">Close</button></div></div>`
-  :'<div class="sm"><div><div class="nm">No open positions</div><small>Tap Sell or Buy to place a trade.</small></div></div>';
- $('#sw').style.display=$('#sheet').classList.contains('open')?'none':'block'}
+ $('#dock').classList.toggle('op',$('#dkx').classList.contains('open'))}
 function updLive(){$$('[data-pl]').forEach(el=>{const p=POS.find(x=>x.id==el.dataset.pl);if(!p)return;const v=plv(p,mark(p)),t=sg(v);if(el.textContent!==t){el.textContent=t;el.className=(el.className.split(' ').filter(c=>c=='pl')[0]||'')+' '+(v>=0?'up':'dn')}});
  $$('[data-px]').forEach(el=>{const k=el.dataset.px,s=el.dataset.sym,v=k=='sell'?PX+SPR(s):PX;const t=PX?v.toFixed(PR(s)):'–';if(el.textContent!==t)el.textContent=t})}
 const pBtn=()=>{$('#pp i').className='ph ph-'+(playing?'pause':'play')};
@@ -884,8 +938,21 @@ $('#bBack').onclick=()=>{persist();(cloud?cloud.flush():Promise.resolve()).then(
 $('#bTh').onclick=$('#m2t').onclick=()=>{S.theme=S.theme=='light'?'dark':'light';persist();theme()};
 $('#bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
 $('#m2d').onclick=()=>{const on=document.body.classList.toggle('tools');$('#m2d').classList.toggle('on',on);if(!on)setTool(null)};
-$('#gr').onclick=()=>{$('#sheet').classList.toggle('open');renderLists(1)};
-let ty=0;$('#sheet').ontouchstart=e=>ty=e.touches[0].clientY;$('#sheet').ontouchend=e=>{const dy=e.changedTouches[0].clientY-ty;if(dy<-30)$('#sheet').classList.add('open');if(dy>30&&$('#sheet').scrollTop<5)$('#sheet').classList.remove('open');renderLists(1)};
+/* ----- trade dock on phones: tap = open / close the list · double tap or long press = hide / show the whole dock · swipe = list / hide ----- */
+(function(){const dk=$('#dkx'),vib=()=>{try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}};
+ const setList=o=>{dk.classList.toggle('open',o);renderLists(1)};
+ const setHid=h=>{S.dk=h?1:0;document.body.classList.toggle('dkh',!!h);if(h)dk.classList.remove('open');persist();vib();renderLists(1)};
+ function gesture(el,o){let armed=0,moved=0,x0=0,y0=0,lp=0,lastUp=0,tp=0;
+  el.addEventListener('pointerdown',e=>{if(e.button>0)return;armed=1;moved=0;x0=e.clientX;y0=e.clientY;clearTimeout(lp);lp=setTimeout(()=>{lp=0;if(armed){armed=0;lastUp=0;clearTimeout(tp);o.long&&o.long()}},480)});
+  el.addEventListener('pointermove',e=>{if(!armed)return;if(Math.abs(e.clientX-x0)>10||Math.abs(e.clientY-y0)>10){moved=1;clearTimeout(lp)}});
+  el.addEventListener('pointerup',e=>{clearTimeout(lp);if(!armed)return;armed=0;const dy=e.clientY-y0,dx=e.clientX-x0;
+   if(moved){if(Math.abs(dy)>22&&Math.abs(dy)>Math.abs(dx)){lastUp=0;clearTimeout(tp);dy<0?o.up&&o.up():o.down&&o.down()}return}
+   const now=performance.now();if(now-lastUp<320){lastUp=0;clearTimeout(tp);o.dbl&&o.dbl();return}
+   lastUp=now;clearTimeout(tp);tp=setTimeout(()=>{lastUp=0;o.tap&&o.tap()},320)});
+  el.addEventListener('pointercancel',()=>{armed=0;clearTimeout(lp)});el.addEventListener('contextmenu',e=>e.preventDefault())}
+ gesture($('#dkh'),{tap:()=>setList(!dk.classList.contains('open')),dbl:()=>setHid(1),long:()=>setHid(1),up:()=>setList(1),down:()=>dk.classList.contains('open')?setList(0):setHid(1)});
+ gesture($('#dkTab'),{tap:()=>toast('Double tap or hold to show the trades panel'),dbl:()=>setHid(0),long:()=>setHid(0),up:()=>setHid(0)});
+ document.body.classList.toggle('dkh',!!S.dk)})();
 /* drawing tools (same behaviour as the main chart) */
 $$('[data-tool]').forEach(b=>b.onclick=()=>{tmp=null;setTool(b.dataset.tool)});
 $('#bDel').onclick=$('#fbX').onclick=delSel;
