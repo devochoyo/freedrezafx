@@ -166,6 +166,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" data-tool="fib" aria-label="Fibonacci retracement (Alt+F)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/><path d="M6 19L18 6" stroke-dasharray="2 2.5"/></svg></button>
   <button class="b" data-tool="long" aria-label="Long position"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position"><i class="ph ph-arrow-circle-down dn"></i></button>
+  <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
   <button class="b" id="bClr" aria-label="Remove all drawings"><i class="ph ph-eraser"></i></button>
@@ -563,16 +564,33 @@ function fbUpd(){const d=SEL,b=$('#fb');let a=null;
  $('#fbL i').className='ph ph-lock'+(d.lock?'':'-open')}
 /* drawings are painted by the chart itself (a series primitive), inside the chart's own render pass, so they always move in perfect step with the candles and price scale */
 let rq=null,sig='';
+/* ===== AUTO BREAK OF STRUCTURE (BOS) =====
+   Swing high/low = highest/lowest of 11 candles (5 each side). A BOS is a candle CLOSE beyond the latest swing level, in the direction of the current trend.
+   Breaks against the trend (CHoCH) only flip the trend and are not drawn. */
+let BOSON=ls.g('bos',0),bosK='',bosV=[];
+function bosCalc(){const n=N();if(n<12||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==bosK)return bosV;bosK=k;
+ const K=5,s=Math.max(0,n-2500),o=[];let sh=null,sl=null,tr=0;
+ for(let i=s;i<n;i++){const j=i-K;
+  if(j>=s+K){let h=1,l=1;for(let m=j-K;m<=j+K;m++){if(m==j)continue;if(D[m].high>D[j].high||(m<j&&D[m].high==D[j].high))h=0;if(D[m].low<D[j].low||(m<j&&D[m].low==D[j].low))l=0}
+   if(h)sh={i:j,p:D[j].high};if(l)sl={i:j,p:D[j].low}}
+  const c=D[i].close;
+  if(sh&&c>sh.p){if(tr>=0)o.push({a:sh.i,b:i,p:sh.p,up:1});tr=1;sh=null}
+  if(sl&&c<sl.p){if(tr<=0)o.push({a:sl.i,b:i,p:sl.p,up:0});tr=-1;sl=null}}
+ return bosV=o}
+function bosDraw(){const v=bosCalc();ctx.save();ctx.lineWidth=1.5;ctx.font='bold 11px Inter,system-ui,sans-serif';ctx.textAlign='center';
+ v.forEach(b=>{const x1=X(D[b.a].time),x2=X(D[b.b].time),y=Y(b.p);if(x1==null||x2==null||y==null||x2<0||x1>W)return;
+  const c=b.up?'#26a69a':'#f6465d';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);
+  ctx.textBaseline=b.up?'bottom':'top';ctx.fillText('BOS',(x1+x2)/2,y+(b.up?-3:3))});ctx.restore()}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
-  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape)}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;chart.priceScale('right').applyOptions({autoScale:true});ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,BOSON]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
@@ -660,6 +678,8 @@ function tab(t){['wl','ch','tr','st'].forEach(x=>document.body.classList.remove(
 $$('[data-t]').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 $('#bTr').onclick=()=>tab('tr');$('#bSt').onclick=()=>tab('st');
 $$('[data-tool]').forEach(b=>b.onclick=()=>{tmp=null;setTool(b.dataset.tool)});
+$('#bBos').classList.toggle('on',!!BOSON);
+$('#bBos').onclick=()=>{BOSON=BOSON?0:1;ls.s('bos',BOSON);$('#bBos').classList.toggle('on',!!BOSON);toast(BOSON?'BOS on':'BOS off');if(rq)rq()};
 $('#bDel').onclick=$('#fbX').onclick=delSel;
 $('#fbC').oninput=e=>{if(SEL){SEL.col=e.target.value;save()}};$('#fbW').onchange=e=>{if(SEL){SEL.lw=+e.target.value;save()}};
 $('#fbT').oninput=e=>{if(SEL){SEL.text=e.target.value;save()}};$('#fbL').onclick=()=>{if(SEL){SEL.lock=!SEL.lock;save()}};
