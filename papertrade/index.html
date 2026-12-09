@@ -779,11 +779,24 @@ async function getM(sym,s,my){let miss=0;
   s+=6*3600;SKIP=1}                                                    // data really is missing: creep past it in small steps, never by days
  return null}
 const HTC={};
-async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g;if(g==60)return{ht:[],cut};
- const key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
- const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:cut-1,count:g>=86400?500:1200},2e4);
- const ht=uniq((r.candles||[]).map(toC)).filter(c=>c.time<cut);HTC[key]=ht;return{ht,cut}}
-function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else D.push({time:b,open:o,high:h,low:l,close:c})}
+/* Old candles (before the replay starts) use the same depth per timeframe as the real chart:
+   1m 5 days, 3m 14, 5m 30, up to 30m 90, hourly/4h 1 year, daily limited by the chart's "months" setting (default 6). */
+const HMON=()=>{try{const m=+window.CLOUD.data.s.months;return m>0?m:6}catch(e){return 6}};
+async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
+ const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:3700,days=g<=300?cap:Math.min(want,cap),min=cut-days*864e2;
+ let out=[],end=cut-1;
+ for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil((end-min)/g)+2);if(count<2)break;
+  let r;try{r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
+  const c=(r.candles||[]).map(toC).filter(x=>x.time<cut);
+  if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=min)break;end=c[0].time-1}
+ const ht=uniq(out);HTC[key]=ht;return{ht,cut}}
+/* The real candles of this timeframe for the replayed period. When a candle finishes in the replay it is swapped for the
+   real one, so every finished candle is exactly what the real chart shows (even if a 1-minute candle was missing). */
+let NAT={};
+async function loadNat(sym,g,from,to){if(g<=60)return;let s0=Math.floor(from/g)*g;
+ for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
+  const a=(r.candles||[]).map(toC);if(!a.length)break;a.forEach(c=>{NAT[c.time]=c});if(a.length<5000)break;s0=a[a.length-1].time+g}}
+function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else{if(x&&NAT[x.time])Object.assign(x,NAT[x.time]);D.push({time:b,open:o,high:h,low:l,close:c})}}
 function rebuildD(){D=HT.slice();LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
 function unlive(){if(!LS)return;if(LS.base)Object.assign(D[D.length-1],LS.base);else D.pop();LS=null}
@@ -804,7 +817,7 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Load
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
   let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
-  HT=h.ht;CUT=h.cut;
+  HT=h.ht;CUT=h.cut;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return false;
   rebuild();ready_=1;loading=0;setLd('');persist();return true}
  catch(e){if(my!=tok)return false;
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
@@ -812,7 +825,7 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Load
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
  try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;
   if(m===null){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail);if(moreFail>=5){mDone=1;toast('No more market data is available after this point')}return}
-  if(!m.length)mDone=1;else{M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
+  if(!m.length)mDone=1;else{const g=gr();try{await loadNat(sym,g,m[0].time,m[m.length-1].time+60)}catch(e){}if(my!=tok||sym!=S.sym||g!==gr())return;M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
  catch(e){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail)}   // failed or rate-limited: wait a little before asking again, instead of asking every frame
  finally{mBusy=0}}
 /* ----- price walking: every move of the price from a to b is checked against stops, targets and pending orders ----- */
@@ -925,7 +938,7 @@ function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':
 async function setTf(t){if(t==S.tf)return;const old=S.tf;S.tf=t;tfUI();persist();
  if(loading||!M.length)return;      // a session is still loading: it picks up the new timeframe by itself
  const my=++tok,sym=S.sym;ready_=0;
- try{await online(8e3);if(my!=tok)return;const h=await loadHT(gr(),sym);if(my!=tok)return;HT=h.ht;CUT=h.cut;rebuild();ready_=1}
+ try{await online(8e3);if(my!=tok)return;const g=gr(),h=await loadHT(g,sym);if(my!=tok)return;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return;HT=h.ht;CUT=h.cut;rebuild();ready_=1}
  catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;toast('Couldn’t load '+t+' history')}}}
 function setSym(s){if(s==S.sym)return;if(POS.length||PEN.length){toast('Close or cancel your open trades before switching pair');return}
  S.sym=s;symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
