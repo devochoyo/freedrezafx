@@ -353,17 +353,20 @@ function merge(a,b){const m=new Map(a.map(c=>[c.time,c]));b.forEach(c=>m.set(c.t
 /* older daily history from ECB reference rates (one rate a day: normal colours, no real wicks) */
 async function older(sym,from,to){
  const def=CAT[sym].idx,pairs=def?Object.keys(def.w):[sym],ccy=[...new Set(pairs.flatMap(p=>[p.slice(0,3),p.slice(3)]))];
- if(!ccy.every(c=>CN[c]||c=='SEK'))return[];
+ const ext=c=>c=='XAU'||c=='BTC';   // gold and bitcoin come from Frankfurter's blended feed (ECB has no gold or bitcoin)
+ if(!ccy.every(c=>CN[c]||c=='SEK'||ext(c)))return[];
+ const pv=ccy.some(ext)?'':'providers=ecb&',noWk=pairs.includes('XAUUSD');
  const day=t=>new Date(t*1e3).toISOString().slice(0,10);
  const q=ccy.filter(c=>c!='USD'),days={},step=4*365*864e2;   // 4-year pieces, each retried, so a long range cannot fail as one big request
  for(let a=from;a<to;a+=step){const b=Math.min(to,a+step);let r;
-  for(let n=0;n<3;n++){r=await fetch(`https://api.frankfurter.dev/v2/rates?providers=ecb&base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`);if(r.ok||r.status<500)break;await wait(1500*(n+1))}
+  for(let n=0;n<3;n++){r=await fetch(`https://api.frankfurter.dev/v2/rates?${pv}base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`);if(r.ok||r.status<500)break;await wait(1500*(n+1))}
   if(!r.ok)throw{message:'No older history'};
   (await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
  const out=[];let prev=null;
  Object.keys(days).sort().forEach(d=>{const u=days[d],time=Date.parse(d)/1e3,px={};
   pairs.forEach(p=>px[p]=u[p.slice(3)]/u[p.slice(0,3)]);
   const v=def?CIDX.value(def,px):px[sym];if(!(v>0)||time>=to)return;
+  if(noWk&&[0,6].includes(new Date(time*1e3).getUTCDay()))return;   // gold does not trade at weekends
   const o=prev==null?v:prev;prev=v;
   out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
  return out}
@@ -382,7 +385,7 @@ async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sy
  if(shown!=key){if(shown&&RAW.length)CACHE[shown]=RAW;
   RAW=CACHE[key]||[];D=isAg(tf)?agg(RAW):RAW;shown=key;ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});view();hdr()}
  loading=1;setLd(D.length?'':'Loading '+sym+'…');
- const store=sym+'|'+g,saved=await dbGet(store);if(my!=tok)return;
+ const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),saved=await dbGet(store);if(my!=tok)return;
  if(saved)saved.c=saved.c.map(c=>c.color?{time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,ref:1}:c);   // saved grey candles become normal red/green ones
  const show=raw=>{const keep=D.length?snapRange():null;
   RAW=raw;CACHE[key]=raw;D=isAg(tf)?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
