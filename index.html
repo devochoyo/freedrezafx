@@ -206,8 +206,8 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
  <div class="set"><span>Data</span><button class="b dn" id="stCl" style="border:1px solid var(--bd)">Clear all data</button></div>
 </section>
 <div id="modal"><div class="mod"><h3><span>Add Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
- <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"><select aria-label="Exchange"><option>Deriv</option></select></div>
- <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Indices">Indices</button></div>
+ <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, V75, BOOM1000)…" autocomplete="off"><select aria-label="Exchange"><option>Deriv</option></select></div>
+ <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Indices">Indices</button><button class="b" data-c="Synthetic">Synthetic</button></div>
  <div id="rows"></div></div></div>
 <div id="sheet"></div>
 <div id="toast" role="status"></div>
@@ -244,10 +244,19 @@ const CAT={};
 'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF'.split(' ').forEach(s=>CAT[s]={n:CN[s.slice(0,3)]+' / '+CN[s.slice(3)],c:'Forex',d:'frx'+s});
 CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:'Bitcoin / U.S. Dollar',c:'Crypto',d:'cryBTCUSD'};
 for(const k in CIDX.LIST)CAT[k]={n:CIDX.LIST[k].n,c:'Indices',idx:CIDX.LIST[k]};
+/* Deriv synthetic indices: [our ticker, Deriv symbol, name, price decimals]. They trade 24/7. */
+const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 Index',3],['V50','R_50','Volatility 50 Index',4],['V75','R_75','Volatility 75 Index',4],['V100','R_100','Volatility 100 Index',2],
+ ['V10S','1HZ10V','Volatility 10 (1s) Index',2],['V25S','1HZ25V','Volatility 25 (1s) Index',2],['V50S','1HZ50V','Volatility 50 (1s) Index',2],['V75S','1HZ75V','Volatility 75 (1s) Index',2],['V100S','1HZ100V','Volatility 100 (1s) Index',2],
+ ['BOOM300','BOOM300N','Boom 300 Index',3],['BOOM500','BOOM500','Boom 500 Index',4],['BOOM1000','BOOM1000','Boom 1000 Index',4],
+ ['CRASH300','CRASH300N','Crash 300 Index',3],['CRASH500','CRASH500','Crash 500 Index',4],['CRASH1000','CRASH1000','Crash 1000 Index',4],
+ ['STEP','stpRNG','Step Index',2],['JD10','JD10','Jump 10 Index',2],['JD25','JD25','Jump 25 Index',2],['JD50','JD50','Jump 50 Index',2],['JD75','JD75','Jump 75 Index',2],['JD100','JD100','Jump 100 Index',2],
+ ['BULL','RDBULL','Bull Market Index',4],['BEAR','RDBEAR','Bear Market Index',4]];
+SYN.forEach(([k,d,n,p])=>CAT[k]={n,c:'Synthetic',d,syn:p});
+const isSyn=s=>!!(CAT[s]&&CAT[s].syn!=null);
 /* is this symbol available? an index needs all its pairs (USDSEK has a backup source) */
 const has=(s,set)=>!set||(CAT[s].idx?Object.keys(CAT[s].idx.w).every(p=>p=='USDSEK'||set.has('frx'+p)):set.has(CAT[s].d));
-const PR=s=>CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
-const PIP=s=>CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
+const PR=s=>isSyn(s)?CAT[s].syn:CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
+const PIP=s=>isSyn(s)?10**-CAT[s].syn:CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 /* ===== STORE ===== */
 const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;      // the signed-in user (null = cloud sync not set up yet)
 const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';                        // every account keeps its own copy on the device
@@ -505,7 +514,7 @@ const FIB=[[0,'#787b86'],[.236,'#f23645'],[.382,'#ff9800'],[.5,'#4caf50'],[.618,
 const fibP=(d,r)=>d.b.p+(d.a.p-d.b.p)*r;
 /* ===== LONG / SHORT POSITION TOOL (TradingView style) ===== */
 const PQU={JPY:1/150,CAD:1/1.38,CHF:1/.88,GBP:1.27,AUD:.65,EUR:1.08,NZD:.6,USD:1};
-const pCS=s=>s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
+const pCS=s=>isSyn(s)?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
 const pQ=(s,px)=>s.endsWith('USD')?1:s.startsWith('USD')?1/px:(PQU[s.slice(3)]||1);
 const LOT=()=>+S.lot>0?+S.lot:.1;
 const CURP=()=>(typeof PX!=='undefined'&&PX)?PX:(D.length?D[D.length-1].close:0);
