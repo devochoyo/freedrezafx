@@ -288,6 +288,8 @@ body.dkh #dkTab{display:block}
   <button class="b" data-tool="fib" aria-label="Fibonacci retracement"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/><path d="M6 19L18 6" stroke-dasharray="2 2.5"/></svg></button>
   <button class="b" data-tool="long" aria-label="Long position plan"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position plan"><i class="ph ph-arrow-circle-down dn"></i></button>
+  <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
+  <button class="b" id="bCons" aria-label="Consolidation zones (hold to adjust)" title="Consolidation zones (hold to adjust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
   <button class="b" id="bClr" aria-label="Remove all drawings"><i class="ph ph-eraser"></i></button>
@@ -597,16 +599,68 @@ function fbUpd(){const d=SEL,b=$('#fb');let a=null;
  $('#fbL i').className='ph ph-lock'+(d.lock?'':'-open')}
 /* drawings are painted by the chart itself (a series primitive), inside the chart's own render pass, so they always move in perfect step with the candles and price scale */
 let rq=null,sig='';
+/* ===== AUTO BREAK OF STRUCTURE (BOS) — same logic as the main chart =====
+   Swing high/low = highest/lowest of 11 candles (5 each side). A BOS is a candle CLOSE beyond the latest swing level, in the direction of the current trend.
+   Breaks against the trend (CHoCH) only flip the trend and are not drawn. Only uses candles up to the replay time, so there is no look-ahead. */
+let BOSON=lsg('ptbos',0),bosK='',bosV=[];
+function bosCalc(){const n=N();if(n<12||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==bosK)return bosV;bosK=k;
+ const K=5,s=Math.max(0,n-2500),o=[];let sh=null,sl=null,tr=0;
+ for(let i=s;i<n;i++){const j=i-K;
+  if(j>=s+K){let h=1,l=1;for(let m=j-K;m<=j+K;m++){if(m==j)continue;if(D[m].high>D[j].high||(m<j&&D[m].high==D[j].high))h=0;if(D[m].low<D[j].low||(m<j&&D[m].low==D[j].low))l=0}
+   if(h)sh={i:j,p:D[j].high};if(l)sl={i:j,p:D[j].low}}
+  const c=D[i].close;
+  if(sh&&c>sh.p){if(tr>=0)o.push({a:sh.i,b:i,p:sh.p,up:1});tr=1;sh=null}
+  if(sl&&c<sl.p){if(tr<=0)o.push({a:sl.i,b:i,p:sl.p,up:0});tr=-1;sl=null}}
+ return bosV=o}
+function bosDraw(){const v=bosCalc();ctx.save();ctx.lineWidth=1.5;ctx.font='bold 11px Inter,system-ui,sans-serif';ctx.textAlign='center';
+ v.forEach(b=>{const x1=X(D[b.a].time),x2=X(D[b.b].time),y=Y(b.p);if(x1==null||x2==null||y==null||x2<0||x1>W)return;
+  const c=b.up?'#26a69a':'#f6465d';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);
+  ctx.textBaseline=b.up?'bottom':'top';ctx.fillText('BOS',(x1+x2)/2,y+(b.up?-3:3))});ctx.restore()}
+/* ===== AUTO CONSOLIDATION ZONES =====
+   Marks every tight sideways range (a "box") with a rectangle, like the 30m boxes on the reference charts.
+   A box = at least CP.n candles in a row that
+     1. keep going back and forth: the whole height (highest high to lowest low) is at most CP.h times the box's own average candle size,
+     2. are quiet: that average candle size is at most CP.q times the ATR(14) of the 14 candles just before the box (so the box follows more active price action),
+     3. end near where they started: last close within 60% of the box height from the first close.
+   Candles that only stick out at the start or end of the box (the tail of the move before it, or the breakout candle) are left out.
+   Candles after a box never change it, so it is safe on the replay chart. The box still forming at the right edge is dashed and a few bars wider.
+   Hold the button to change the numbers. */
+let CONSON=lsg('ptcons',0),CP=Object.assign({n:6,h:3.5,q:.8},lsg('consP',{})),consK='',consV=[];
+function consCalc(){const n=N();if(n<CP.n+16||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low+'|'+CP.n+'|'+CP.h+'|'+CP.q;if(k==consK)return consV;consK=k;
+ const s=Math.max(0,n-2500),TR=[],o=[];
+ for(let i=s;i<n;i++){const c=D[i],pc=i>s?D[i-1].close:c.open;TR[i]=Math.max(c.high-c.low,Math.abs(c.high-pc),Math.abs(c.low-pc))}
+ const ext=(a,b)=>{let hi=-Infinity,lo=Infinity;for(let m=a;m<=b;m++){if(D[m].high>hi)hi=D[m].high;if(D[m].low<lo)lo=D[m].low}return[hi,lo]};
+ let i=s+14;
+ while(i<n){let ab=0;for(let m=i-14;m<i;m++)ab+=TR[m];ab/=14;
+  let hi=-Infinity,lo=Infinity,sum=0,best=-1;
+  if(ab>0)for(let j=i;j<n&&j-i<200;j++){const c=D[j];if(c.high>hi)hi=c.high;if(c.low<lo)lo=c.low;sum+=TR[j];const len=j-i+1,H=hi-lo,av=sum/len;
+   if(len>=3&&H>2*CP.h*av)break;
+   if(len>=CP.n&&H<=CP.h*av&&av<=CP.q*ab&&Math.abs(c.close-D[i].close)<=.6*H)best=j}
+  if(best<0){i++;continue}
+  let a=i,b=best,e=ext(a,b);
+  while(b-a+1>CP.n){let sm=0;for(let m=a;m<=b;m++)sm+=TR[m];const av=sm/(b-a+1),H=e[0]-e[1],f=ext(a+1,b),g=ext(a,b-1);
+   if(H-(f[0]-f[1])>=.8*av){a++;e=f}else if(H-(g[0]-g[1])>=.8*av){b--;e=g}else break}
+  o.push({a,b,hi:e[0],lo:e[1]});i=b+1}
+ return consV=o}
+function consDraw(){const v=consCalc(),n=N();ctx.save();ctx.lineWidth=1;
+ v.forEach(b=>{const xa=X(D[b.a].time),xb=X(D[b.b].time),y1=Y(b.hi),y2=Y(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
+  const x1n=X(D[b.a+1].time),bs=x1n==null?4:Math.max(1,Math.abs(x1n-xa)),live=b.b==n-1,x1=xa-bs/2,x2=xb+bs/2+(live?bs*3:0);
+  if(x2<0||x1>W)return;const c='#2962ff',t=Math.min(y1,y2),h=Math.abs(y2-y1);
+  ctx.fillStyle=c+'26';ctx.strokeStyle=c;ctx.setLineDash(live?[4,3]:[]);ctx.fillRect(x1,t,x2-x1,h);ctx.strokeRect(x1,t,x2-x1,h)});
+ ctx.restore()}
+function consCfg(){const r=prompt('Consolidation zones: min candles, max height (x avg candle), quietness (x prior ATR; lower = stricter)\nExample: 6,3.5,0.8',CP.n+','+CP.h+','+CP.q);if(r==null)return;const m=r.trim().split(/[\s,;]+/).map(Number);if(m.length==2)m.push(CP.q);
+ if(m.length!=3||!(m[0]>=3&&m[0]<=100)||!(m[1]>=1&&m[1]<=10)||!(m[2]>=.2&&m[2]<=2)){toast('Use three numbers, like 6,3.5,0.8');return}
+ CP={n:Math.round(m[0]),h:m[1],q:m[2]};lss('consP',CP);consK='';toast('Zones: '+CP.n+'+ candles, height '+CP.h+'x, quiet '+CP.q+'x');if(rq)rq()}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
-  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(D.length)drawPos()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(D.length)drawPos();if(BOSON&&D.length)bosDraw();if(CONSON&&D.length)consDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,SIGX()]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,SIGX(),BOSON,CONSON,CP.n,CP.h,CP.q]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
@@ -991,6 +1045,14 @@ $('#fbD').onclick=()=>{if(!SEL)return;snap();const c=JSON.parse(JSON.stringify(S
 $('#bUn').onclick=$('#m2u').onclick=undo;$('#bRe').onclick=$('#m2r').onclick=redo;
 $('#bClr').onclick=()=>confirm2('Remove all drawings',()=>{snap();DR[S.sym]=[];SEL=null;save()});
 $('#bHide').onclick=()=>{S.hide=S.hide?0:1;save();$('#bHide i').className='ph ph-eye'+(S.hide?'-slash':'')};
+$('#bBos').classList.toggle('on',!!BOSON);
+$('#bBos').onclick=()=>{BOSON=BOSON?0:1;lss('ptbos',BOSON);$('#bBos').classList.toggle('on',!!BOSON);toast(BOSON?'BOS on':'BOS off');if(rq)rq()};
+$('#bCons').classList.toggle('on',!!CONSON);
+{const b=$('#bCons');let lp=0,lt=0;
+ b.addEventListener('pointerdown',()=>{lp=0;clearTimeout(lt);lt=setTimeout(()=>{lp=1;consCfg()},650)});
+ ['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(lt)));
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+ b.onclick=()=>{if(lp){lp=0;return}CONSON=CONSON?0:1;lss('ptcons',CONSON);b.classList.toggle('on',!!CONSON);toast(CONSON?'Consolidation zones on':'Consolidation zones off');if(rq)rq()}}
 addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
  if((e.ctrlKey||e.metaKey)&&k=='z'){e.shiftKey?redo():undo();e.preventDefault()}else if(k=='delete'||k=='backspace')delSel();else if(k=='escape'){setTool(null);tmp=null}else if(k==' '){e.preventDefault();$('#pp').click()}});
 /* symbol search */
