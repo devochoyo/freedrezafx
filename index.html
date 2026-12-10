@@ -167,6 +167,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" data-tool="long" aria-label="Long position"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position"><i class="ph ph-arrow-circle-down dn"></i></button>
   <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
+  <button class="b" id="bCon" aria-label="Auto consolidation zones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
   <button class="b" id="bClr" aria-label="Remove all drawings"><i class="ph ph-eraser"></i></button>
@@ -589,6 +590,50 @@ let rq=null,sig='';
 /* ===== AUTO BREAK OF STRUCTURE (BOS) =====
    Swing high/low = highest/lowest of 11 candles (5 each side). A BOS is a candle CLOSE beyond the latest swing level, in the direction of the current trend.
    Breaks against the trend (CHoCH) only flip the trend and are not drawn. */
+/* ===== AUTO CONSOLIDATION (sideways range boxes) =====
+   Sized by volatility (ATR) instead of fixed prices, so it behaves the same on every symbol and timeframe.
+   1. Seed: a run of candles whose whole high-low range fits in CON_K x ATR.
+   2. Grow: keep adding candles while their CLOSE stays inside the box (a wick poking out is fine; a close outside ends it)
+      and the box never gets taller than 1.3 x the limit, so a slow drift cannot creep along forever.
+   3. Keep only real ranges: choppy (low efficiency ratio), crosses its own midline at least twice, ends near where it started, and is tested at both the top and the bottom.
+   4. Join boxes split by a one-candle spike, so one range is one box.
+   A box needs at least ~90 minutes of candles (and 8 candles), so lower timeframes show the same ranges as higher ones instead of lots of tiny boxes.
+   The newest box is dashed while it is still forming. Only candles up to the replay position are used, so nothing looks ahead. */
+const CON_K=3.2;
+function conDetect(D,n,g){
+ const s=Math.max(0,n-2500);if(n-s<40)return[];
+ const MINB=Math.max(8,Math.min(90,Math.ceil(5400/g))),B=Math.max(1,Math.round(1800/g)),A=new Array(n);
+ /* volatility is measured on at least 30-minute candles: the rolling high-low range of B candles, smoothed. On 1m that means a 30-candle range, so 1m, 5m and 30m agree on what a range is */
+ const al=2/(14*B+1);
+ for(let i=s;i<n;i++){let h=-Infinity,l=Infinity;for(let m=Math.max(s,i-B+1);m<=i;m++){if(D[m].high>h)h=D[m].high;if(D[m].low<l)l=D[m].low}
+  const r=h-l;A[i]=i>s?A[i-1]+(r-A[i-1])*al:r}
+ let out=[],i=s+Math.min(14*B,(n-s)>>2);
+ while(i+MINB<=n){
+  const e0=i+MINB-1,ref=A[e0];if(!(ref>0)){i++;continue}
+  const maxH=CON_K*ref,tol=.25*ref;let hi=-Infinity,lo=Infinity;
+  for(let m=i;m<=e0;m++){if(D[m].high>hi)hi=D[m].high;if(D[m].low<lo)lo=D[m].low}
+  if(hi-lo>maxH){i++;continue}
+  let j=e0+1;
+  for(;j<n;j++){const c=D[j];if(c.close>hi+tol||c.close<lo-tol)break;
+   const nh=Math.max(hi,c.high),nl=Math.min(lo,c.low);if(nh-nl>maxH*1.3)break;hi=nh;lo=nl}
+  const end=j-1,len=end-i+1,h=hi-lo;let path=0,th=0,tl=0;
+  for(let m=i;m<=end;m++){if(m>i)path+=Math.abs(D[m].close-D[m-1].close);if(D[m].high>=hi-h*.3)th++;if(D[m].low<=lo+h*.3)tl++}
+  const er=path>0?Math.abs(D[end].close-D[i].close)/path:0,mid=(hi+lo)/2;let cr=0,sd=0;
+  for(let m=i;m<=end;m++){const d=D[m].close-mid;if(Math.abs(d)>h*.05){const q=d>0?1:-1;if(sd&&q!=sd)cr++;sd=q}}
+  if(len>=MINB&&er<=.35&&cr>=2&&Math.abs(D[end].close-D[i].close)<=h*.6&&th>=2&&tl>=2&&h>=.8*ref){out.push({a:i,b:end,hi,lo});i=end+1}
+  else i+=Math.max(1,len>>2)}
+ /* join neighbours that were only split by a short spike */
+ for(let k=1;k<out.length;){const p=out[k-1],q=out[k],hi=Math.max(p.hi,q.hi),lo=Math.min(p.lo,q.lo),ref=A[q.b],tol=.25*ref;let ok=q.a-p.b-1<=Math.max(2,MINB>>1)&&hi-lo<=CON_K*1.5*ref;
+  for(let m=p.b+1;ok&&m<q.a;m++)if(D[m].close>hi+tol||D[m].close<lo-tol)ok=false;
+  if(ok){out.splice(k-1,2,{a:p.a,b:q.b,hi,lo})}else k++}
+ out.forEach(b=>b.act=b.b==n-1);return out}
+let CONON=ls.g('con',0),conK='',conV=[];
+function conCalc(){const n=N();if(n<40||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==conK)return conV;conK=k;return conV=conDetect(D,n,iv())}
+function conDraw(){const v=conCalc();if(!v.length)return;ctx.save();ctx.font='600 10px Inter,system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
+ v.forEach(b=>{const xa=X(D[b.a].time),xb=X(D[b.b].time),y1=Y(b.hi),y2=Y(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
+  const hw=b.b>b.a?(xb-xa)/(b.b-b.a)/2:4,x1=xa-hw,x2=xb+hw;if(x2<0||x1>W)return;
+  ctx.fillStyle='rgba(41,98,255,.12)';ctx.fillRect(x1,y1,x2-x1,y2-y1);ctx.strokeStyle='#2962ff';ctx.lineWidth=1;ctx.setLineDash(b.act?[4,3]:[]);ctx.strokeRect(x1+.5,y1+.5,x2-x1-1,y2-y1-1);ctx.setLineDash([]);
+  if(x2-x1>90&&y2-y1>18){ctx.fillStyle='rgba(120,150,255,.85)';ctx.fillText('Consolidation',x1+5,y1+4)}});ctx.restore()}
 let BOSON=ls.g('bos',0),bosK='',bosV=[];
 function bosCalc(){const n=N();if(n<12||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==bosK)return bosV;bosK=k;
  const K=5,s=Math.max(0,n-2500),o=[];let sh=null,sl=null,tr=0;
@@ -605,14 +650,14 @@ function bosDraw(){const v=bosCalc();ctx.save();ctx.lineWidth=1.5;ctx.font='bold
   ctx.textBaseline=b.up?'bottom':'top';ctx.fillText('BOS',(x1+x2)/2,y+(b.up?-3:3))});ctx.restore()}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
-  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(CONON&&D.length)conDraw();if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,BOSON]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,BOSON,CONON]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
@@ -714,6 +759,8 @@ $$('[data-t]').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 $('#bTr').onclick=()=>tab('tr');$('#bSt').onclick=()=>tab('st');
 $$('[data-tool]').forEach(b=>b.onclick=()=>{tmp=null;setTool(b.dataset.tool)});
 $('#bBos').classList.toggle('on',!!BOSON);
+$('#bCon').classList.toggle('on',!!CONON);
+$('#bCon').onclick=()=>{CONON=CONON?0:1;ls.s('con',CONON);$('#bCon').classList.toggle('on',!!CONON);toast(CONON?'Consolidation on':'Consolidation off');if(rq)rq()};
 $('#bBos').onclick=()=>{BOSON=BOSON?0:1;ls.s('bos',BOSON);$('#bBos').classList.toggle('on',!!BOSON);toast(BOSON?'BOS on':'BOS off');if(rq)rq()};
 $('#bDel').onclick=$('#fbX').onclick=delSel;
 $('#fbC').oninput=e=>{if(SEL){SEL.col=e.target.value;save()}};$('#fbW').onchange=e=>{if(SEL){SEL.lw=+e.target.value;save()}};
