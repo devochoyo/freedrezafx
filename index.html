@@ -167,7 +167,6 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" data-tool="long" aria-label="Long position"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position"><i class="ph ph-arrow-circle-down dn"></i></button>
   <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
-  <button class="b" id="bCons" aria-label="Consolidation zones (hold to adjust)" title="Consolidation zones (hold to adjust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
   <button class="b" id="bClr" aria-label="Remove all drawings"><i class="ph ph-eraser"></i></button>
@@ -385,22 +384,24 @@ function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
+async function load(){loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
  /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
  const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
  const days0=tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap);
  /* horizontal lines only need a price, so they never force a bigger download */
  const first=(DR[sym]||[]).filter(d=>d.k!='hl').reduce((m,d)=>Math.min(m,d.a.t,d.b?d.b.t:m),1e12);
- const days=Math.ceil(Math.min(cap,Math.max(days0,R.on?(now-R.ts)/864e2+3:0,first<1e12?(now-first)/864e2+2:0)));
+ /* replay needs history back to its start on every timeframe, so it may go past the normal cap (paging stops at about 150000 candles) */
+ const lim=R.on?Math.max(cap,g>=86400?cap:Math.floor(150000*g/864e2)):cap;
+ const days=Math.ceil(Math.min(lim,Math.max(days0,R.on?(now-R.ts)/864e2+3:0,first<1e12?(now-first)/864e2+2:0)));
  $('#sb span').textContent=sym;mbl();
  if(shown!=key){if(shown&&RAW.length)CACHE[shown]=RAW;
   RAW=CACHE[key]||[];D=isAg(tf)?agg(RAW):RAW;shown=key;ser.applyOptions({priceFormat:{type:'price',precision:p,minMove:1/10**p}});view();hdr()}
- loading=1;setLd(D.length?'':'Loading '+sym+'…');
+ loading=1;setLd(R.wait?'Loading replay history…':D.length?'':'Loading '+sym+'…');
  const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),saved=await dbGet(store);if(my!=tok)return;
  if(saved)saved.c=saved.c.map(c=>c.color?{time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,ref:1}:c);   // saved grey candles become normal red/green ones
- const show=raw=>{const keep=D.length?snapRange():null;
+ const show=raw=>{const keep=D.length&&!R.wait?snapRange():null;
   RAW=raw;CACHE[key]=raw;D=isAg(tf)?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
-  if(keep)reload(keep);else view();hdr();setLd('')};
+  if(keep)reload(keep);else view();hdr();setLd(R.wait?'Loading replay history…':'')};
  const trim=a=>a.filter(c=>c.time>=now-(days+7)*864e2);
  if(saved&&!RAW.length){const a=trim(saved.c);if(a.length)show(a)}
  for(let n=0;n<4;n++){
@@ -421,11 +422,11 @@ async function load(){const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sy
      if(start-from>14*864e2)try{all=merge(await older(sym,from,start),all)}catch(e){done=0;toast('Older history unavailable right now')}
      if(my!=tok)return}}
    dbPut(store,{c:all,days:done});
-   show(trim(all));loading=0;
+   loading=0;show(trim(all));
    send({forget_all:'candles'}).catch(()=>{});
    if(CAT[sym].idx)isub(CAT[sym].idx,g,my);else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
   catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
- loading=0;const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles')}else setLd(m,1)}
+ loading=0;if(R.wait)view();const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles')}else setLd(m,1)}
 let lastLive=0,pollBusy=0;
 function live(o,fromPoll){if(loading)return;if(!fromPoll&&+o.granularity==TF[S.tf])lastLive=Date.now();if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
@@ -458,7 +459,12 @@ function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':
  $('#bTh i').className='ph ph-'+(L?'sun':'moon')}
 const N=()=>R.on?Math.min(R.i+1,D.length):D.length;
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
-function view(){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay start is older than the loaded candles')}
+/* Replay can only be drawn once the loaded candles reach back to the replay start.
+   While a download is still running we wait for it; we only give up if the finished download still does not reach. */
+function rpReady(){R.wait=0;if(!(R.on&&D.length&&idxAt(R.ts)<0))return true;
+ if(loading){R.wait=1;R.i=0;ser.setData([]);return false}
+ rpExit();toast('Replay start is older than the loaded candles');return true}
+function view(){if(!rpReady())return;
  if(R.on){if(D.length)R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);MR=null;chart.priceScale('right').applyOptions({autoScale:true});if(!applyView())ts.setVisibleLogicalRange({from:N()-140,to:N()+10});heal()}
 /* safety net: if the newest candle is not inside the chart after a load (stale price scale from the previous pair), re-fit the price scale and time range */
 function heal(){[250,1200].forEach(ms=>setTimeout(()=>{if(R.on||UM||!D.length)return;const n=N();if(!n)return;const r=ts.getVisibleLogicalRange();if(!r||r.to<n-1)return;   /* only when you are looking at the latest candle, never while you are reading history */
@@ -474,12 +480,12 @@ function applyView(){if(!PV||!D.length||R.on)return false;const b=Math.max(40,Ma
 /* remember the current position (called BEFORE the candles are replaced by a refresh) */
 function snapRange(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n)return null;const i=Math.min(n-1,Math.max(0,Math.round(r.from)));return{end:r.to>=n-1,off:r.to-(n-1),t:D[i].time,f:r.from-i,span:r.to-r.from}}
 /* a refresh (reconnect, phone waking up) swaps the candles but leaves the chart exactly where you were */
-function reload(k){if(R.on&&D.length&&idxAt(R.ts)<0){rpExit();toast('Replay start is older than the loaded candles')}
+function reload(k){if(!rpReady())return;
  if(R.on){R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);
  const n=N();if(!n)return;let from,to;
  if(k.end){to=n-1+k.off;from=to-k.span}else{from=Math.max(0,idxAt(k.t))+k.f;to=from+k.span}
  ts.setVisibleLogicalRange({from,to})}
-function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||D[n-1];if(!c){hdr.h='';$('#hdr').innerHTML='';return}
+function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||(R.wait?null:D[n-1]);if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
  const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> ${c.ref?'<span class="mu">· Daily reference rate, no true wicks</span> ':''}<span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
 chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{ref:c.ref,time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
@@ -597,51 +603,16 @@ function bosDraw(){const v=bosCalc();ctx.save();ctx.lineWidth=1.5;ctx.font='bold
  v.forEach(b=>{const x1=X(D[b.a].time),x2=X(D[b.b].time),y=Y(b.p);if(x1==null||x2==null||y==null||x2<0||x1>W)return;
   const c=b.up?'#26a69a':'#f6465d';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();ctx.setLineDash([]);
   ctx.textBaseline=b.up?'bottom':'top';ctx.fillText('BOS',(x1+x2)/2,y+(b.up?-3:3))});ctx.restore()}
-/* ===== AUTO CONSOLIDATION ZONES =====
-   Marks every tight sideways range (a "box") with a rectangle, like the 30m boxes on the reference charts.
-   A box = at least CP.n candles in a row that
-     1. keep going back and forth: the whole height (highest high to lowest low) is at most CP.h times the box's own average candle size,
-     2. are quiet: that average candle size is at most CP.q times the ATR(14) of the 14 candles just before the box (so the box follows more active price action),
-     3. end near where they started: last close within 60% of the box height from the first close.
-   Candles that only stick out at the start or end of the box (the tail of the move before it, or the breakout candle) are left out.
-   Candles after a box never change it, so it is safe on the replay chart. The box still forming at the right edge is dashed and a few bars wider.
-   Hold the button to change the numbers. */
-let CONSON=ls.g('cons',0),CP=Object.assign({n:6,h:3.5,q:.8},ls.g('consP',{})),consK='',consV=[];
-function consCalc(){const n=N();if(n<CP.n+16||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low+'|'+CP.n+'|'+CP.h+'|'+CP.q;if(k==consK)return consV;consK=k;
- const s=Math.max(0,n-2500),TR=[],o=[];
- for(let i=s;i<n;i++){const c=D[i],pc=i>s?D[i-1].close:c.open;TR[i]=Math.max(c.high-c.low,Math.abs(c.high-pc),Math.abs(c.low-pc))}
- const ext=(a,b)=>{let hi=-Infinity,lo=Infinity;for(let m=a;m<=b;m++){if(D[m].high>hi)hi=D[m].high;if(D[m].low<lo)lo=D[m].low}return[hi,lo]};
- let i=s+14;
- while(i<n){let ab=0;for(let m=i-14;m<i;m++)ab+=TR[m];ab/=14;
-  let hi=-Infinity,lo=Infinity,sum=0,best=-1;
-  if(ab>0)for(let j=i;j<n&&j-i<200;j++){const c=D[j];if(c.high>hi)hi=c.high;if(c.low<lo)lo=c.low;sum+=TR[j];const len=j-i+1,H=hi-lo,av=sum/len;
-   if(len>=3&&H>2*CP.h*av)break;
-   if(len>=CP.n&&H<=CP.h*av&&av<=CP.q*ab&&Math.abs(c.close-D[i].close)<=.6*H)best=j}
-  if(best<0){i++;continue}
-  let a=i,b=best,e=ext(a,b);
-  while(b-a+1>CP.n){let sm=0;for(let m=a;m<=b;m++)sm+=TR[m];const av=sm/(b-a+1),H=e[0]-e[1],f=ext(a+1,b),g=ext(a,b-1);
-   if(H-(f[0]-f[1])>=.8*av){a++;e=f}else if(H-(g[0]-g[1])>=.8*av){b--;e=g}else break}
-  o.push({a,b,hi:e[0],lo:e[1]});i=b+1}
- return consV=o}
-function consDraw(){const v=consCalc(),n=N();ctx.save();ctx.lineWidth=1;
- v.forEach(b=>{const xa=X(D[b.a].time),xb=X(D[b.b].time),y1=Y(b.hi),y2=Y(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
-  const x1n=X(D[b.a+1].time),bs=x1n==null?4:Math.max(1,Math.abs(x1n-xa)),live=b.b==n-1,x1=xa-bs/2,x2=xb+bs/2+(live?bs*3:0);
-  if(x2<0||x1>W)return;const c='#2962ff',t=Math.min(y1,y2),h=Math.abs(y2-y1);
-  ctx.fillStyle=c+'26';ctx.strokeStyle=c;ctx.setLineDash(live?[4,3]:[]);ctx.fillRect(x1,t,x2-x1,h);ctx.strokeRect(x1,t,x2-x1,h)});
- ctx.restore()}
-function consCfg(){const r=prompt('Consolidation zones: min candles, max height (x avg candle), quietness (x prior ATR; lower = stricter)\nExample: 6,3.5,0.8',CP.n+','+CP.h+','+CP.q);if(r==null)return;const m=r.trim().split(/[\s,;]+/).map(Number);if(m.length==2)m.push(CP.q);
- if(m.length!=3||!(m[0]>=3&&m[0]<=100)||!(m[1]>=1&&m[1]<=10)||!(m[2]>=.2&&m[2]<=2)){toast('Use three numbers, like 6,3.5,0.8');return}
- CP={n:Math.round(m[0]),h:m[1],q:m[2]};ls.s('consP',CP);consK='';toast('Zones: '+CP.n+'+ candles, height '+CP.h+'x, quiet '+CP.q+'x');if(rq)rq()}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
-  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(BOSON&&D.length)bosDraw();if(CONSON&&D.length)consDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,BOSON,CONSON,CP.n,CP.h,CP.q]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,BOSON]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
@@ -714,13 +685,13 @@ cvEl.addEventListener('contextmenu',e=>{if(tool||drag)e.preventDefault()});
 cvEl.addEventListener('dblclick',()=>{if(SEL&&SEL.sl==null)$('#fbT').focus()});
 function setTool(t){tool=t||null;if(!t)tmp=null;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==(tool||'')));cvEl.style.cursor=tool||R.pick?'crosshair':''}
 /* ===== REPLAY ===== */
-const R={on:0,i:0,ts:0,play:0,sp:1,pick:0,tm:null};
-function rpStart(i){if(!D[i])return;R.on=1;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();ts.scrollToRealTime()}
+const R={on:0,i:0,ts:0,play:0,sp:1,pick:0,tm:null,wait:0};   // wait: replay is on but the history is still downloading
+function rpStart(i){if(!D[i])return;R.on=1;R.wait=0;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();ts.scrollToRealTime()}
 const rpT=()=>$('#rpt').textContent=new Date(R.ts*1e3).toISOString().slice(0,16).replace('T',' ')+' UTC';
-function rpStep(n){const j=R.i+n;if(j<0||j>=D.length){if(R.play)rpPlay();return}R.i=j;R.ts=D[j].time;
+function rpStep(n){if(R.wait){if(R.play)rpPlay();return}const j=R.i+n;if(j<0||j>=D.length){if(R.play)rpPlay();return}R.i=j;R.ts=D[j].time;
  if(n>0){ser.update(D[j]);resolve(D[j])}else ser.setData(D.slice(0,j+1));hdr();rpT()}
 function rpPlay(){R.play=!R.play;clearInterval(R.tm);if(R.play)R.tm=setInterval(()=>rpStep(1),1e3/R.sp);$('#rpp i').className='ph ph-'+(R.play?'pause':'play')}
-function rpExit(){R.on=R.pick=0;if(R.play)rpPlay();$('#rp').style.display='none';ser.setData(D);hdr();setTool(null)}
+function rpExit(){R.on=R.pick=R.wait=0;if(R.play)rpPlay();$('#rp').style.display='none';ser.setData(D);hdr();setTool(null)}
 function resolve(c){let ch=0;L_().forEach(d=>{if(d.sl==null)return;const L=d.k=='long';
  if(d.st=='pending'&&c.time>d.a.t&&c.low<=d.a.p&&c.high>=d.a.p)d.st='open';
  if(d.st=='open'){const sl=L?c.low<=d.sl:c.high>=d.sl,tp=L?c.high>=d.tp:c.low<=d.tp;
@@ -744,12 +715,6 @@ $('#bTr').onclick=()=>tab('tr');$('#bSt').onclick=()=>tab('st');
 $$('[data-tool]').forEach(b=>b.onclick=()=>{tmp=null;setTool(b.dataset.tool)});
 $('#bBos').classList.toggle('on',!!BOSON);
 $('#bBos').onclick=()=>{BOSON=BOSON?0:1;ls.s('bos',BOSON);$('#bBos').classList.toggle('on',!!BOSON);toast(BOSON?'BOS on':'BOS off');if(rq)rq()};
-$('#bCons').classList.toggle('on',!!CONSON);
-{const b=$('#bCons');let lp=0,lt=0;
- b.addEventListener('pointerdown',()=>{lp=0;clearTimeout(lt);lt=setTimeout(()=>{lp=1;consCfg()},650)});
- ['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(lt)));
- b.addEventListener('contextmenu',e=>e.preventDefault());
- b.onclick=()=>{if(lp){lp=0;return}CONSON=CONSON?0:1;ls.s('cons',CONSON);b.classList.toggle('on',!!CONSON);toast(CONSON?'Consolidation zones on':'Consolidation zones off');if(rq)rq()}}
 $('#bDel').onclick=$('#fbX').onclick=delSel;
 $('#fbC').oninput=e=>{if(SEL){SEL.col=e.target.value;save()}};$('#fbW').onchange=e=>{if(SEL){SEL.lw=+e.target.value;save()}};
 $('#fbT').oninput=e=>{if(SEL){SEL.text=e.target.value;save()}};$('#fbL').onclick=()=>{if(SEL){SEL.lock=!SEL.lock;save()}};
