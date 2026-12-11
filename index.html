@@ -307,7 +307,7 @@ setInterval(()=>{if(ok&&Date.now()-lastMsg>40e3)reconnect()},5e3);
 /* coming back to the app (or the internet coming back): the old connection is probably frozen, so start a fresh one */
 let hidAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}
- if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load()});
+ if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load();else syncTail()});
 addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
 const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
 function ready(){load().then(wlr);
@@ -385,7 +385,7 @@ function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
+async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
  /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
  const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
  const days0=tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap);
@@ -424,17 +424,57 @@ async function load(){loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(s
      if(my!=tok)return}}
    dbPut(store,{c:all,days:done});
    loading=0;show(trim(all));
-   send({forget_all:'candles'}).catch(()=>{});
-   if(CAT[sym].idx)isub(CAT[sym].idx,g,my);else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
+   ldFails=0;subLive(my);
+   [700,2500,7000].forEach(ms=>setTimeout(()=>{if(my==tok)syncTail()},ms));   // the candles were downloaded a moment ago: re-check what the market did since, so nothing is missed
+   return}
   catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
- loading=0;if(R.wait)view();const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles')}else setLd(m,1)}
-let lastLive=0,pollBusy=0;
+ loading=0;if(R.wait)view();const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles, retrying')}else setLd(m,1)
+ ldFails++;clearTimeout(ldRetryT);ldRetryT=setTimeout(()=>{if(my==tok&&!loading)load()},Math.min(3e3*ldFails,3e4))}   // never stay stuck on old candles: keep trying in the background
+let lastLive=0,pollBusy=0,ldRetryT=0,ldFails=0,syncBusy=0,resubAt=0;
+/* start (or restart) the live stream for the open pair and timeframe */
+function subLive(my){const sym=S.sym,g=TF[S.tf];resubAt=Date.now();
+ send({forget_all:'candles'}).catch(()=>{});
+ if(CAT[sym].idx)isub(CAT[sym].idx,g,my);
+ else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{})}
+/* Keeps the chart equal to the real market. Downloads the newest candles and puts them over what the chart shows:
+   fixes a stale or half-finished candle, fills candles that were missed (switching timeframe, a dropped stream, a sleeping tab)
+   and gives the previous candle its true final high, low and close. */
+async function syncTail(fromPoll){
+ if(syncBusy||loading||!ok||!RAW.length||document.hidden&&!fromPoll)return;
+ const my=tok,sym=S.sym,tf=S.tf,g=TF[tf];if(CAT[sym].idx)return;      // currency indices are rebuilt from their pairs by load()
+ syncBusy=1;
+ try{const l=RAW[RAW.length-1],need=Math.min(2500,Math.max(4,Math.ceil((Date.now()/1e3-l.time)/g)+3));
+  const r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:need},15e3);
+  if(my!=tok||loading||sym!=S.sym||tf!=S.tf||!RAW.length)return;
+  const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));if(!c.length)return;
+  const f=c[0].time,lastT=c[c.length-1].time,oldTail=new Map(),oldLast=RAW[RAW.length-1].time;
+  RAW.forEach(x=>{if(x.time>=f)oldTail.set(x.time,x)});
+  let firstDiff=Infinity;c.forEach(x=>{const o=oldTail.get(x.time);if(!o||o.open!=x.open||o.high!=x.high||o.low!=x.low||o.close!=x.close)firstDiff=Math.min(firstDiff,x.time)});
+  if(fromPoll)lastPaint=Date.now();
+  if(firstDiff==Infinity)return;
+  const newer=RAW.filter(x=>x.time>lastT);
+  RAW=RAW.filter(x=>x.time<f).concat(c,newer);CACHE[sym+'|'+tf+'|'+S.months]=RAW;
+  D=isAg(tf)?agg(RAW):RAW;const q=D[D.length-1];if(Q[sym]&&q)Q[sym].p=q.close;rWL();
+  if(R.on)return;
+  let done=0;
+  if(!isAg(tf)&&firstDiff>=oldLast){try{for(const x of c)if(x.time>=firstDiff)ser.update(x);newer.forEach(x=>ser.update(x));done=1}catch(e){}}   // only the newest candles changed: update them in place
+  if(!done){const keep=snapRange();ser.setData(D);if(keep)reload(keep)}
+  hdr()}
+ catch(e){}finally{syncBusy=0}}
+/* safety net: if the live stream has gone quiet, start it again; and every few seconds compare the chart with the real market */
+setInterval(()=>{if(document.hidden||!ok||loading||!RAW.length)return;
+ if(Date.now()-lastLive>15e3&&Date.now()-resubAt>3e4)subLive(tok);
+ syncTail()},8e3);
+addEventListener('focus',()=>{if(ok&&!loading)syncTail()});
 function live(o,fromPoll){if(loading)return;if(!fromPoll&&+o.granularity==TF[S.tf])lastLive=Date.now();if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
- if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
- paint(c.close)}
+ const isNew=!l||c.time>l.time,gap=l&&c.time-l.time>TF[S.tf]*1.5;
+ if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(isNew)RAW.push(c);
+ paint(c.close);
+ if(isNew&&!fromPoll)setTimeout(()=>syncTail(),gap?0:400)}   // a new candle began: fetch the true final values of the one before it (and any candles missed)
 /* backup for the live stream: if no live candle has arrived for 4 seconds, ask for the newest candle every 2 seconds, so the chart keeps moving */
 async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||Date.now()-lastPaint<3e3)return;
+ if(!CAT[S.sym].idx){pollBusy=1;try{await syncTail(1)}finally{pollBusy=0}return}
  pollBusy=1;const my=tok,sym=S.sym,g=TF[S.tf],def=CAT[sym].idx,codes=def?Object.keys(def.w).filter(p=>p!='USDSEK').map(p=>'frx'+p):[CAT[sym].d];
  try{for(const code of codes){if(my!=tok||loading)break;
    try{const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count:1},8e3);

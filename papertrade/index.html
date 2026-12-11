@@ -802,7 +802,7 @@ function ready(){load()}
 /* ===== SIMULATION ENGINE =====
    Everything is built from 1-minute candles. The playhead moves through them; inside each minute the price follows
    open > low/high > high/low > close, so stop loss and take profit are decided in the order price really travelled. */
-let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,lastLoc=0,waitOn=0,moreAt=0,moreFail=0,errN=0;
+let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,lastLoc=0,waitOn=0,moreAt=0,moreFail=0,errN=0,EDGE=0;
 const gr=()=>TF[S.tf],bk=t=>t-t%gr();
 const PATH=c=>c.close>=c.open?[c.open,c.low,c.high,c.close]:[c.open,c.high,c.low,c.close];
 const noise=(t,k)=>{const x=Math.sin(t*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2-1};
@@ -817,7 +817,8 @@ const SPAN=2880;let SKIP=0;
 const closedAt=(sym,t)=>{if(sym=='BTCUSD'||isSyn(sym))return false;const d=new Date(t*1e3),w=d.getUTCDay(),h=d.getUTCHours()+d.getUTCMinutes()/60;return w==6||(w==5&&h>=21)||(w==0&&h<22)};
 async function fetchM(sym,s,e,my){const nowS=Date.now()/1e3,lo=Math.floor(s/60)*60;
  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':Math.floor(e),count:5000},2e4,my);
- return uniq((r.candles||[]).map(toC)).filter(c=>c.time>=lo)}
+ const fin=Date.now()/1e3-5;   // a minute still forming has not finished: playing it now would freeze half of it into the simulation
+ return uniq((r.candles||[]).map(toC)).filter(c=>c.time>=lo&&c.time+60<=fin)}
 /* look for holes of more than 2 hours inside the trading week and ask for exactly that hole again */
 async function healM(sym,c,s,my){const seen=new Set();
  for(let n=0;n<6;n++){let a=s,hole=null;
@@ -826,9 +827,10 @@ async function healM(sym,c,s,my){const seen=new Set();
   try{const m=await fetchM(sym,hole[0],hole[1]-60,my);if(m.length)c=uniq(c.concat(m))}catch(e){if(my!=null&&my!=tok)break}}
  return c}
 async function getM(sym,s,my){let miss=0;
- for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s>nowS-120)return[];const e=s+SPAN*60;
+ for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s+60>nowS)return[];const e=s+SPAN*60;
   const c=await fetchM(sym,s,e,my);if(c.length)return healM(sym,c,s,my);
   if(closedAt(sym,s)&&closedAt(sym,e)){s=e+60;continue}              // a whole weekend with no trading: normal
+  if(s+300>nowS)return[];                                              // caught up with the live market: nothing newer exists yet
   if(++miss<=2){await wait(600*miss);continue}                        // empty answer on a trading day: ask again
   s+=6*3600;SKIP=1}                                                    // data really is missing: creep past it in small steps, never by days
  return null}
@@ -849,7 +851,7 @@ async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|
 let NAT={};
 async function loadNat(sym,g,from,to){if(g<=60)return;let s0=Math.floor(from/g)*g;
  for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
-  const a=(r.candles||[]).map(toC);if(!a.length)break;a.forEach(c=>{NAT[c.time]=c});if(a.length<5000)break;s0=a[a.length-1].time+g}}
+  const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(c=>{if(c.time+g<=fin)NAT[c.time]=c});if(a.length<5000)break;s0=a[a.length-1].time+g}}
 function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else{if(x&&NAT[x.time])Object.assign(x,NAT[x.time]);D.push({time:b,open:o,high:h,low:l,close:c})}}
 function rebuildD(){D=HT.slice();LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
@@ -864,14 +866,14 @@ function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length-120,to:D.len
 function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi=0;LS=null;
  const c=M[mi];if(c&&simT>c.time){silent=1;walkMinute(c,Math.min(.999,(simT-c.time)/60));silent=0}
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
-async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Loading '+S.sym+'…');
+async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;moreAt=0;setLd('Loading '+S.sym+'…');
  try{await online();if(my!=tok)return false;
   const sym=S.sym,m=await getM(sym,t0-864e2,my);if(my!=tok)return false;
   if(!m||!m.length)throw{message:'nodata'};SKIP=0;
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
-  let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
-  HT=h.ht;CUT=h.cut;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return false;
+  let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false;
+   HT=h.ht;CUT=h.cut;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
   rebuild();ready_=1;loading=0;setLd('');persist();return true}
  catch(e){if(my!=tok)return false;
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
@@ -879,7 +881,8 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Load
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
  try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;
   if(m===null){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail);if(moreFail>=5){mDone=1;toast('No more market data is available after this point')}return}
-  if(!m.length)mDone=1;else{const g=gr();try{await loadNat(sym,g,m[0].time,m[m.length-1].time+60)}catch(e){}if(my!=tok||sym!=S.sym||g!==gr())return;M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
+  if(!m.length){if(!EDGE){EDGE=1;toast('Caught up with the live market — now moving in real time')}moreAt=Date.now()+(closedAt(sym,Date.now()/1e3)?15000:2500)}   // live edge: ask again shortly
+  else{EDGE=0;const g=gr();try{await loadNat(sym,g,m[0].time,m[m.length-1].time+60)}catch(e){}if(my!=tok||sym!=S.sym||g!==gr())return;M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
  catch(e){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail)}   // failed or rate-limited: wait a little before asking again, instead of asking every frame
  finally{mBusy=0}}
 /* ----- price walking: every move of the price from a to b is checked against stops, targets and pending orders ----- */
@@ -899,7 +902,7 @@ function advance(){for(let n=0;n<20000;n++){
   if(simT>=c.time+60){walkMinute(c,1);if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close);cur=null;vi=0;mi++;continue}
   walkMinute(c,(simT-c.time)/60);return}}
 function stepSim(){const n0=D.length;unlive();advance();if(POS.length&&equity()<=0)closeAll('Stop out');liveApply();sync();hdr();
- const w=mi>=M.length&&!mDone?1:0;if(w!==waitOn){waitOn=w;setLd(w?'Loading more market data…':'')}
+ const w=mi>=M.length&&!mDone&&!EDGE?1:0;if(w!==waitOn){waitOn=w;setLd(w?'Loading more market data…':'')}
 
  if(M.length-mi<1500&&!mBusy&&!mDone)more()}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastF)/1e3);lastF=now;   /* a slow or lagging frame can never make the price leap: the market just runs a little slower */
