@@ -939,11 +939,47 @@ function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
   handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});                                    // on a phone an up-down swipe scrolls the page, left-right moves the chart
  p.ser=p.ch.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false});
  mTheme(p);mFmt(p);
+ p.ser.attachPrimitive({attached:q=>{p.rq=q.requestUpdate},detached:()=>{p.rq=null},updateAllViews(){},
+  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{try{mDrawings(p,sc.context,sc.mediaSize.width,sc.mediaSize.height)}catch(e){}})}})}]});
  sel.onchange=()=>{p.sym=sel.value;mFmt(p);mSave();mLoad(p)};
  tsel.onchange=()=>{p.tf=tsel.value;mSave();mLoad(p)};
  el.querySelector('.mpr').onclick=()=>mFit(p);
  el.querySelector('.mpx').onclick=()=>mRemove(p);
  return p}
+/* your saved drawings, painted on each screen by the chart itself (same look as the main chart; read-only here) */
+function mDrawings(p,c,W,H){
+ if(S.hide||!p.D.length)return;const list=DR[p.sym]||[];if(!list.length)return;
+ const D=p.D,n=D.length,ts=p.ch.timeScale(),ser=p.ser,pr=PR(p.sym),pip=PIP(p.sym),ivl=p.tf=='1W'?604800:TF[p.tf],light=document.body.classList.contains('light'),last=D[n-1];
+ const LXp=l=>{const a=Math.floor(l),f=l-a,x0=ts.logicalToCoordinate(a);if(!f||x0==null)return x0;const x1=ts.logicalToCoordinate(a+1);return x1==null?null:x0+(x1-x0)*f};
+ const Xp=t=>{if(t>last.time)return LXp(n-1+(t-last.time)/ivl);if(t<D[0].time)return LXp((t-D[0].time)/ivl);
+  let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r<0?null:ts.timeToCoordinate(D[r].time)};
+ const Yp=v=>ser.priceToCoordinate(v),P2=a=>{if(!a)return null;const x=Xp(a.t),y=Yp(a.p);return x==null||y==null?null:[x,y]};
+ const ln=(a,b,cc,d)=>{c.beginPath();c.moveTo(a,b);c.lineTo(cc,d);c.stroke()};
+ c.save();c.font='600 11px Inter,sans-serif';c.textAlign='left';
+ list.forEach(d=>{try{
+  const col=d.col||'#2962ff';c.lineWidth=d.lw||1.5;c.strokeStyle=col;c.fillStyle=col+'26';c.textAlign='left';c.textBaseline='alphabetic';
+  if(d.k=='hl'){const y=Yp(d.a.p);if(y!=null){ln(0,y,W,y);c.fillStyle=col;c.fillText(d.a.p.toFixed(pr),6,y-4);if(d.text)c.fillText(d.text,70,y-4)}}
+  else if(d.sl!=null){   // long / short plan: green target zone, red stop zone, entry line
+   const A=P2(d.a),yS=Yp(d.sl),yT=Yp(d.tp);if(!A||yS==null||yT==null)return;
+   const L=d.k=='long',x0=A[0],w=d.w||130,x1=x0+w,e=d.a.p,cur=last.close,GR='8,153,129',RD='242,54,69',
+    zone=(yb,rgb,a)=>{c.fillStyle='rgba('+rgb+','+a+')';c.fillRect(x0,Math.min(A[1],yb),w,Math.abs(yb-A[1]))};
+   zone(yT,GR,.16);zone(yS,RD,.16);
+   let ent=0,out=null;if(d.a.t<last.time+ivl){let j=-1,lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=d.a.t){r=m;lo=m+1}else hi=m-1}
+    for(let k=Math.max(0,r);k<n;k++){const x=D[k];if(x.low<=e&&e<=x.high){j=k;break}}
+    if(j>=0){ent=1;for(let k=j+1;k<n;k++){const x=D[k];if(L?x.low<=d.sl:x.high>=d.sl){out='sl';break}if(L?x.high>=d.tp:x.low<=d.tp){out='tp';break}}}}
+   if(ent){if(out=='tp')zone(yT,GR,.38);else if(out=='sl')zone(yS,RD,.38);
+    else{const win=L?cur>e:cur<e,lim=win?(L?Math.min(cur,d.tp):Math.max(cur,d.tp)):(L?Math.max(cur,d.sl):Math.min(cur,d.sl)),yy=Yp(lim);if(yy!=null&&cur!==e)zone(yy,win?GR:RD,.38)}}
+   c.lineWidth=1;c.strokeStyle='#f23645';ln(x0,yS,x1,yS);c.strokeStyle='#089981';ln(x0,yT,x1,yT);c.strokeStyle=light?'#434651':'#d1d4dc';ln(x0,A[1],x1,A[1])}
+  else{const A=P2(d.a),B=P2(d.b);if(!A||!B)return;
+   if(d.k=='fib'){const x0=Math.min(A[0],B[0]),x1=Math.max(A[0],B[0]),pal=!d.col,ys=FIB.map(([r])=>Yp(fibP(d,r)));
+    c.save();c.setLineDash([4,4]);c.strokeStyle='#787b86';c.lineWidth=1;ln(A[0],A[1],B[0],B[1]);c.restore();
+    FIB.forEach(([r,cc],i)=>{const y=ys[i];if(y==null)return;const lc=pal?cc:col;
+     if(i>0&&ys[i-1]!=null){c.fillStyle=(pal?FIB[i][1]:col)+'1f';c.fillRect(x0,Math.min(y,ys[i-1]),x1-x0,Math.abs(y-ys[i-1]))}
+     c.strokeStyle=lc;c.lineWidth=1;ln(x0,y,x1,y);c.fillStyle=lc;c.fillText(r+' ('+fibP(d,r).toFixed(pr)+')',x0+4,y-4)})}
+   else if(d.k=='tl'){ln(A[0],A[1],B[0],B[1]);if(d.text){c.fillStyle=col;c.textAlign='center';c.fillText(d.text,(A[0]+B[0])/2,(A[1]+B[1])/2-8)}}
+   else{c.fillRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);c.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);if(d.text){c.fillStyle=col;c.fillText(d.text,Math.min(A[0],B[0])+6,Math.min(A[1],B[1])+14)}}}
+ }catch(e){}});
+ c.restore()}
 function mFmt(p){const d=PR(p.sym);p.ser.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}})}
 function mFit(p){try{p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length;p.ch.timeScale().setVisibleLogicalRange({from:n-120,to:n+8})}catch(e){}}
 function mMsg(p,t){p.el.querySelector('.mpl').textContent=t||'';p.el.querySelector('.mpl').style.display=t?'flex':'none'}
@@ -1004,6 +1040,7 @@ $('#bMul').onclick=mToggle;$('#mbG').onclick=mToggle;$('#mClose').onclick=mClose
 $$('#mbar [data-c]').forEach(b=>b.onclick=()=>{MUL.cols=+b.dataset.c;mSave();mLayout()});
 new MutationObserver(()=>MUL.P.forEach(mTheme)).observe(document.body,{attributes:true,attributeFilter:['class']});
 addEventListener('resize',()=>{if(MUL.on)mLayout()});
+setInterval(()=>{if(!MUL.on)return;MUL.P.forEach(p=>{const k=JSON.stringify([DR[p.sym]||[],S.hide,document.body.classList.contains('light')]);if(k!==p.dk){p.dk=k;if(p.rq)p.rq()}})},400);
 conn();
 };
 /* ===== LOGIN SCREEN ===== */
