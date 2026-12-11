@@ -289,6 +289,7 @@ body.dkh #dkTab{display:block}
   <button class="b" data-tool="long" aria-label="Long position plan"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position plan"><i class="ph ph-arrow-circle-down dn"></i></button>
   <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
+  <button class="b" id="bMs" aria-label="Market structure (HH, HL, LH, LL and CHoCH)" title="Market structure (HH, HL, LH, LL and CHoCH)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-9 5 6 4-8 4 5"/></svg></button>
   <button class="b" id="bCons" aria-label="Consolidation zones (hold to adjust)" title="Consolidation zones (hold to adjust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
@@ -651,16 +652,58 @@ function consDraw(){const v=consCalc(),n=N();ctx.save();ctx.lineWidth=1;
 function consCfg(){const r=prompt('Consolidation zones: min candles, max height (x avg candle), quietness (x prior ATR; lower = stricter)\nExample: 6,3.5,0.8',CP.n+','+CP.h+','+CP.q);if(r==null)return;const m=r.trim().split(/[\s,;]+/).map(Number);if(m.length==2)m.push(CP.q);
  if(m.length!=3||!(m[0]>=3&&m[0]<=100)||!(m[1]>=1&&m[1]<=10)||!(m[2]>=.2&&m[2]<=2)){toast('Use three numbers, like 6,3.5,0.8');return}
  CP={n:Math.round(m[0]),h:m[1],q:m[2]};lss('consP',CP);consK='';toast('Zones: '+CP.n+'+ candles, height '+CP.h+'x, quiet '+CP.q+'x');if(rq)rq()}
+/* ===== MARKET STRUCTURE (swing highs/lows joined by a zig-zag, HH/HL/LH/LL labels, CHoCH) =====
+   Swings are fractals on the candles of the timeframe you are viewing (a high/low is confirmed once MS_K candles on each side are lower/higher),
+   so every timeframe shows its own structure. Highs and lows always alternate (two highs in a row keep the higher one).
+   HH/LH = high above/below the previous high. HL/LL = low above/below the previous low.
+   CHoCH = a candle CLOSE through the latest swing against the current trend (below the last low in an uptrend, above the last high in a downtrend); the trend then flips.
+   The dashed leg is the move in progress (not confirmed yet). Only candles up to the current/replay candle are used, so nothing looks ahead. */
+const MS_K=3;
+let MSON=lsg('ptms',0),msK='',msV=null;
+function msCalc(){const n=N();if(n<2*MS_K+2||!D[n-1])return null;const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==msK)return msV;msK=k;
+ const K=MS_K,s=Math.max(0,n-2500),P=[],C=[];let tr=0;
+ const add=(t,i,p)=>{const l=P[P.length-1];if(l&&l.t==t){if(t?p>l.p:p<l.p)P[P.length-1]={t,i,p};return}P.push({t,i,p})};
+ for(let i=s;i<n;i++){const j=i-K;
+  if(j>=s+K){let h=1,l=1;
+   for(let m=j-K;m<=j+K;m++){if(m==j)continue;if(D[m].high>D[j].high||(m<j&&D[m].high==D[j].high))h=0;if(D[m].low<D[j].low||(m<j&&D[m].low==D[j].low))l=0}
+   if(h&&l){if(D[j].close>=D[j].open){add(0,j,D[j].low);add(1,j,D[j].high)}else{add(1,j,D[j].high);add(0,j,D[j].low)}}
+   else if(h)add(1,j,D[j].high);else if(l)add(0,j,D[j].low)}
+  const a=P[P.length-1],b=P[P.length-2];if(!a||!b)continue;
+  const H=a.t?a:b,Lw=a.t?b:a,c=D[i].close;
+  if(c>H.p){if(tr<0)C.push({a:H.i,b:i,p:H.p,up:1});tr=1}
+  else if(c<Lw.p){if(tr>0)C.push({a:Lw.i,b:i,p:Lw.p,up:0});tr=-1}}
+ const z=P.slice(),last=z[z.length-1];let live=0;
+ if(last){let hi=-1,lo=-1;
+  for(let m=last.i+1;m<n;m++){if(hi<0||D[m].high>D[hi].high)hi=m;if(lo<0||D[m].low<D[lo].low)lo=m}
+  if(hi>=0){
+   if(last.t==0){if(D[lo].low<last.p)z[z.length-1]={t:0,i:lo,p:D[lo].low};else z.push({t:1,i:hi,p:D[hi].high})}
+   else{if(D[hi].high>last.p)z[z.length-1]={t:1,i:hi,p:D[hi].high};else z.push({t:0,i:lo,p:D[lo].low})}
+   live=1}}
+ let ph=null,pl=null;
+ z.forEach(q=>{if(q.t){if(ph)q.lb=q.p>ph.p?'HH':'LH';ph=q}else{if(pl)q.lb=q.p>pl.p?'HL':'LL';pl=q}});
+ return msV={z,c:C,live,from:live?z.length-2:-1}}
+function msDraw(){const v=msCalc();if(!v)return;const z=v.z;ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ const pt=z.map(q=>{const x=X(D[q.i].time),y=Y(q.p);return x==null||y==null?null:[x,y]});
+ ctx.strokeStyle='#2f66f5';ctx.lineWidth=2;
+ for(let k=1;k<z.length;k++){const a=pt[k-1],b=pt[k];if(!a||!b)continue;if((a[0]<-5&&b[0]<-5)||(a[0]>W+5&&b[0]>W+5))continue;
+  ctx.setLineDash(v.live&&k==z.length-1?[5,4]:[]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+ ctx.setLineDash([]);ctx.font='bold 9px Inter,system-ui,sans-serif';ctx.textAlign='center';
+ z.forEach((q,k)=>{const a=pt[k];if(!a||!q.lb||a[0]<-20||a[0]>W+20)return;ctx.fillStyle=q.lb[1]=='H'?'#26a69a':'#f6465d';ctx.textBaseline=q.t?'bottom':'top';ctx.fillText(q.lb,a[0],a[1]+(q.t?-4:4))});
+ ctx.lineWidth=1.5;ctx.font='bold 10px Inter,system-ui,sans-serif';
+ v.c.forEach(b=>{const x1=X(D[b.a].time),x2=X(D[b.b].time),y=Y(b.p);if(x1==null||x2==null||y==null||x2<0||x1>W)return;
+  ctx.strokeStyle=ctx.fillStyle='#ff9800';ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();ctx.textBaseline='bottom';ctx.fillText('CHoCH',(x1+x2)/2,y-3)});
+ ctx.restore()}
+
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
-  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(D.length)drawPos();if(BOSON&&D.length)bosDraw();if(CONSON&&D.length)consDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(D.length)drawPos();if(MSON&&D.length)msDraw();if(BOSON&&D.length)bosDraw();if(CONSON&&D.length)consDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,SIGX(),BOSON,CONSON,CP.n,CP.h,CP.q]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,SIGX(),BOSON,MSON,CONSON,CP.n,CP.h,CP.q]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
@@ -802,7 +845,7 @@ function ready(){load()}
 /* ===== SIMULATION ENGINE =====
    Everything is built from 1-minute candles. The playhead moves through them; inside each minute the price follows
    open > low/high > high/low > close, so stop loss and take profit are decided in the order price really travelled. */
-let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,lastLoc=0,waitOn=0,moreAt=0,moreFail=0,errN=0,EDGE=0;
+let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,lastLoc=0,waitOn=0,moreAt=0,moreFail=0,errN=0;
 const gr=()=>TF[S.tf],bk=t=>t-t%gr();
 const PATH=c=>c.close>=c.open?[c.open,c.low,c.high,c.close]:[c.open,c.high,c.low,c.close];
 const noise=(t,k)=>{const x=Math.sin(t*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2-1};
@@ -817,8 +860,7 @@ const SPAN=2880;let SKIP=0;
 const closedAt=(sym,t)=>{if(sym=='BTCUSD'||isSyn(sym))return false;const d=new Date(t*1e3),w=d.getUTCDay(),h=d.getUTCHours()+d.getUTCMinutes()/60;return w==6||(w==5&&h>=21)||(w==0&&h<22)};
 async function fetchM(sym,s,e,my){const nowS=Date.now()/1e3,lo=Math.floor(s/60)*60;
  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':Math.floor(e),count:5000},2e4,my);
- const fin=Date.now()/1e3-5;   // a minute still forming has not finished: playing it now would freeze half of it into the simulation
- return uniq((r.candles||[]).map(toC)).filter(c=>c.time>=lo&&c.time+60<=fin)}
+ return uniq((r.candles||[]).map(toC)).filter(c=>c.time>=lo)}
 /* look for holes of more than 2 hours inside the trading week and ask for exactly that hole again */
 async function healM(sym,c,s,my){const seen=new Set();
  for(let n=0;n<6;n++){let a=s,hole=null;
@@ -827,10 +869,9 @@ async function healM(sym,c,s,my){const seen=new Set();
   try{const m=await fetchM(sym,hole[0],hole[1]-60,my);if(m.length)c=uniq(c.concat(m))}catch(e){if(my!=null&&my!=tok)break}}
  return c}
 async function getM(sym,s,my){let miss=0;
- for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s+60>nowS)return[];const e=s+SPAN*60;
+ for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s>nowS-120)return[];const e=s+SPAN*60;
   const c=await fetchM(sym,s,e,my);if(c.length)return healM(sym,c,s,my);
   if(closedAt(sym,s)&&closedAt(sym,e)){s=e+60;continue}              // a whole weekend with no trading: normal
-  if(s+300>nowS)return[];                                              // caught up with the live market: nothing newer exists yet
   if(++miss<=2){await wait(600*miss);continue}                        // empty answer on a trading day: ask again
   s+=6*3600;SKIP=1}                                                    // data really is missing: creep past it in small steps, never by days
  return null}
@@ -851,7 +892,7 @@ async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|
 let NAT={};
 async function loadNat(sym,g,from,to){if(g<=60)return;let s0=Math.floor(from/g)*g;
  for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
-  const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(c=>{if(c.time+g<=fin)NAT[c.time]=c});if(a.length<5000)break;s0=a[a.length-1].time+g}}
+  const a=(r.candles||[]).map(toC);if(!a.length)break;a.forEach(c=>{NAT[c.time]=c});if(a.length<5000)break;s0=a[a.length-1].time+g}}
 function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else{if(x&&NAT[x.time])Object.assign(x,NAT[x.time]);D.push({time:b,open:o,high:h,low:l,close:c})}}
 function rebuildD(){D=HT.slice();LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
@@ -866,14 +907,14 @@ function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length-120,to:D.len
 function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi=0;LS=null;
  const c=M[mi];if(c&&simT>c.time){silent=1;walkMinute(c,Math.min(.999,(simT-c.time)/60));silent=0}
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
-async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;moreAt=0;setLd('Loading '+S.sym+'…');
+async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;setLd('Loading '+S.sym+'…');
  try{await online();if(my!=tok)return false;
   const sym=S.sym,m=await getM(sym,t0-864e2,my);if(my!=tok)return false;
   if(!m||!m.length)throw{message:'nodata'};SKIP=0;
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
-  let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false;
-   HT=h.ht;CUT=h.cut;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
+  let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
+  HT=h.ht;CUT=h.cut;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return false;
   rebuild();ready_=1;loading=0;setLd('');persist();return true}
  catch(e){if(my!=tok)return false;
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
@@ -881,8 +922,7 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;more
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
  try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;
   if(m===null){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail);if(moreFail>=5){mDone=1;toast('No more market data is available after this point')}return}
-  if(!m.length){if(!EDGE){EDGE=1;toast('Caught up with the live market — now moving in real time')}moreAt=Date.now()+(closedAt(sym,Date.now()/1e3)?15000:2500)}   // live edge: ask again shortly
-  else{EDGE=0;const g=gr();try{await loadNat(sym,g,m[0].time,m[m.length-1].time+60)}catch(e){}if(my!=tok||sym!=S.sym||g!==gr())return;M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
+  if(!m.length)mDone=1;else{const g=gr();try{await loadNat(sym,g,m[0].time,m[m.length-1].time+60)}catch(e){}if(my!=tok||sym!=S.sym||g!==gr())return;M=M.concat(m.filter(c=>c.time>last.time));if(SKIP){SKIP=0;toast('Some market data was missing here, so the simulation skipped past it')}}moreFail=0}
  catch(e){moreFail++;moreAt=Date.now()+Math.min(8000,800*moreFail)}   // failed or rate-limited: wait a little before asking again, instead of asking every frame
  finally{mBusy=0}}
 /* ----- price walking: every move of the price from a to b is checked against stops, targets and pending orders ----- */
@@ -902,7 +942,7 @@ function advance(){for(let n=0;n<20000;n++){
   if(simT>=c.time+60){walkMinute(c,1);if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close);cur=null;vi=0;mi++;continue}
   walkMinute(c,(simT-c.time)/60);return}}
 function stepSim(){const n0=D.length;unlive();advance();if(POS.length&&equity()<=0)closeAll('Stop out');liveApply();sync();hdr();
- const w=mi>=M.length&&!mDone&&!EDGE?1:0;if(w!==waitOn){waitOn=w;setLd(w?'Loading more market data…':'')}
+ const w=mi>=M.length&&!mDone?1:0;if(w!==waitOn){waitOn=w;setLd(w?'Loading more market data…':'')}
 
  if(M.length-mi<1500&&!mBusy&&!mDone)more()}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastF)/1e3);lastF=now;   /* a slow or lagging frame can never make the price leap: the market just runs a little slower */
@@ -1049,6 +1089,8 @@ $('#bUn').onclick=$('#m2u').onclick=undo;$('#bRe').onclick=$('#m2r').onclick=red
 $('#bClr').onclick=()=>confirm2('Remove all drawings',()=>{snap();DR[S.sym]=[];SEL=null;save()});
 $('#bHide').onclick=()=>{S.hide=S.hide?0:1;save();$('#bHide i').className='ph ph-eye'+(S.hide?'-slash':'')};
 $('#bBos').classList.toggle('on',!!BOSON);
+$('#bMs').classList.toggle('on',!!MSON);
+$('#bMs').onclick=()=>{MSON=MSON?0:1;lss('ptms',MSON);$('#bMs').classList.toggle('on',!!MSON);toast(MSON?'Market structure on':'Market structure off');if(rq)rq()};
 $('#bBos').onclick=()=>{BOSON=BOSON?0:1;lss('ptbos',BOSON);$('#bBos').classList.toggle('on',!!BOSON);toast(BOSON?'BOS on':'BOS off');if(rq)rq()};
 $('#bCons').classList.toggle('on',!!CONSON);
 {const b=$('#bCons');let lp=0,lt=0;
