@@ -333,12 +333,15 @@ function ready(){if(MUL.on)setTimeout(()=>MUL.P.forEach(mLoad),300);load().then(
  send({active_symbols:'brief',product_type:'basic'}).then(r=>{const first=!AV;AV=new Set(r.active_symbols.map(x=>x.symbol));
   const miss=Object.keys(CAT).filter(k=>!has(k,AV));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
 /* download candles for one pair; if an older page fails we keep what we already have */
+/* Deriv can add a bogus first candle whose time is off the grid (it creeps forward with the clock while the market is closed, and each sync then left a copy behind).
+   Real candles all sit on the same grid as the newest one, so anything off that grid is dropped. */
+function onGrid(a,g){if(!a.length||!g)return a;const ph=a[a.length-1].time%g;return a.filter(x=>x.time%g===ph)}
 async function hist(sym,g,days,my){return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my):phist(CAT[sym].d,g,days,my)}
 async function phist(code,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
  const count=Math.min(5000,Math.ceil(days*864e2/g)+2);
  for(let i=0;i<40;i++){if(my!=tok)return out;let r;
   try{r=await send({ticks_history:code,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
-  const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));
+  const c=onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g);
   if(out.length&&c.length&&c[0].time>=out[0].time)break;out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
 /* ===== CURRENCY INDICES ===== */
 const FINE={60:60,180:60,300:60,600:300,900:300,1800:300,3600:900,7200:1800,14400:3600,28800:3600,86400:86400};   // smaller candles used to draw index wicks
@@ -465,7 +468,7 @@ async function syncTail(fromPoll){
  try{const l=RAW[RAW.length-1],need=Math.min(2500,Math.max(4,Math.ceil((Date.now()/1e3-l.time)/g)+3));
   const r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:need},15e3);
   if(my!=tok||loading||sym!=S.sym||tf!=S.tf||!RAW.length)return;
-  const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));if(!c.length)return;
+  const c=onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g);if(!c.length)return;
   const f=c[0].time,lastT=c[c.length-1].time,oldTail=new Map(),oldLast=RAW[RAW.length-1].time;
   RAW.forEach(x=>{if(x.time>=f)oldTail.set(x.time,x)});
   let firstDiff=Infinity;c.forEach(x=>{const o=oldTail.get(x.time);if(!o||o.open!=x.open||o.high!=x.high||o.low!=x.low||o.close!=x.close)firstDiff=Math.min(firstDiff,x.time)});
@@ -1042,7 +1045,7 @@ async function mLoad(p){const my=++p.tok;p.loading=1;p.raw=[];p.D=[];p.ser.setDa
  for(let n=0;n<4;n++){
   try{await online(8e3);if(my!=p.tok||!MUL.on)return;
    const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count},2e4);if(my!=p.tok||!MUL.on)return;
-   const raw=uniq((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})));if(!raw.length)throw{message:'No data'};
+   const raw=uniq(onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g));if(!raw.length)throw{message:'No data'};
    p.raw=raw;mDraw(p);p.ser.setData(p.D);mFit(p);mPrice(p);p.loading=0;p.lastLive=0;mMsg(p,'');mSubsSoon();return}
   catch(e){if(my!=p.tok)return;if(n<3)await wait(1200*(n+1))}}
  p.loading=0;mMsg(p,"Couldn't load "+p.sym+' '+p.tf+' — retrying…');setTimeout(()=>{if(my==p.tok&&MUL.on)mLoad(p)},4000)}
@@ -1059,7 +1062,7 @@ async function mSync(p){if(p.busy||p.loading||!ok||!p.raw.length||!MUL.on)return
  try{const l=p.raw[p.raw.length-1],need=Math.min(2500,Math.max(4,Math.ceil((Date.now()/1e3-l.time)/g)+3));
   const r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:need},15e3);
   if(my!=p.tok||p.loading||sym!=p.sym||tf!=p.tf)return;
-  const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));if(!c.length)return;
+  const c=onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g);if(!c.length)return;
   const f=c[0].time,lastT=c[c.length-1].time,oldLast=p.raw[p.raw.length-1].time,old=new Map();p.raw.forEach(x=>{if(x.time>=f)old.set(x.time,x)});
   let diff=Infinity;c.forEach(x=>{const o=old.get(x.time);if(!o||o.open!=x.open||o.high!=x.high||o.low!=x.low||o.close!=x.close)diff=Math.min(diff,x.time)});
   if(diff==Infinity)return;

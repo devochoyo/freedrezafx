@@ -861,7 +861,7 @@ const closedAt=(sym,t)=>{if(sym=='BTCUSD'||isSyn(sym))return false;const d=new D
 async function fetchM(sym,s,e,my){const nowS=Date.now()/1e3,lo=Math.floor(s/60)*60;
  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':Math.floor(e),count:5000},2e4,my);
  const fin=Date.now()/1e3-5;   // a minute still forming has not finished: playing it now would freeze half of it into the simulation
- return uniq((r.candles||[]).map(toC)).filter(c=>c.time>=lo&&c.time+60<=fin)}
+ return uniq((r.candles||[]).map(toC)).filter(c=>c.time%60===0&&c.time>=lo&&c.time+60<=fin)}
 /* look for holes of more than 2 hours inside the trading week and ask for exactly that hole again */
 async function healM(sym,c,s,my){const seen=new Set();
  for(let n=0;n<6;n++){let a=s,hole=null;
