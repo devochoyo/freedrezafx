@@ -377,9 +377,12 @@ window.__boot=()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const TF={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1D':86400};
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
-const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar'};
+const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar',SEK:'Swedish Krona',NOK:'Norwegian Krone',PLN:'Polish Zloty',MXN:'Mexican Peso',SGD:'Singapore Dollar',ZAR:'South African Rand',TRY:'Turkish Lira',HKD:'Hong Kong Dollar',CNH:'Chinese Yuan (offshore)',DKK:'Danish Krone',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',THB:'Thai Baht',XAU:'Gold',XAG:'Silver',XPD:'Palladium',XPT:'Platinum'};
 const CAT={};
-'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF'.split(' ').forEach(s=>CAT[s]={n:CN[s.slice(0,3)]+' / '+CN[s.slice(3)],c:'Forex',d:'frx'+s});
+const fxn=s=>(CN[s.slice(0,3)]||s.slice(0,3))+' / '+(CN[s.slice(3)]||s.slice(3));
+'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF'.split(' ').forEach(s=>CAT[s]={n:fxn(s),c:'Forex',d:'frx'+s});
+/* The rest of the forex pairs (all majors and crosses, then the common exotics). x:1 = only shown once Deriv confirms it has the pair, see findAV() */
+'AUDNZD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURNZD GBPAUD GBPCAD GBPCHF GBPNZD NZDCAD NZDCHF NZDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR USDTRY USDHKD USDCNH USDDKK USDCZK USDHUF USDILS USDTHB EURNOK EURSEK EURPLN EURTRY EURDKK EURCZK EURHUF EURZAR GBPNOK GBPSEK GBPPLN GBPZAR AUDPLN AUDSGD NZDSGD SGDJPY ZARJPY NOKJPY SEKJPY'.split(' ').forEach(s=>CAT[s]={n:fxn(s),c:'Forex',d:'frx'+s,x:1});
 CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:'Bitcoin / U.S. Dollar',c:'Crypto',d:'cryBTCUSD'};
 /* Deriv synthetic indices: [our ticker, Deriv symbol, name, price decimals]. They trade 24/7. */
 const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 Index',3],['V50','R_50','Volatility 50 Index',4],['V75','R_75','Volatility 75 Index',4],['V100','R_100','Volatility 100 Index',2],
@@ -390,8 +393,8 @@ const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 I
  ['BULL','RDBULL','Bull Market Index',4],['BEAR','RDBEAR','Bear Market Index',4]];
 SYN.forEach(([k,d,n,p])=>CAT[k]={n,c:'Synthetic',d,syn:p});
 const isSyn=s=>!!(CAT[s]&&CAT[s].syn!=null);
-const PR=s=>isSyn(s)?CAT[s].syn:s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
-const PIP=s=>isSyn(s)?10**-CAT[s].syn:s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
+const PR=s=>isSyn(s)?CAT[s].syn:s.endsWith('JPY')||s.endsWith('HUF')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
+const PIP=s=>isSyn(s)?10**-CAT[s].syn:s.endsWith('JPY')||s.endsWith('HUF')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)};
 let cp=null;const confirm2=(m,fn)=>{if(cp==m){cp=null;fn()}else{cp=m;toast(m+' — click again to confirm');setTimeout(()=>cp=null,3500)}};
@@ -841,7 +844,32 @@ function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textCon
 $('#ldB').onclick=()=>{if(!ok)reconnect();startSession(simT||defStart())};
 function live(){}
 function load(){if(!ready_&&!loading)startSession(simT||defStart())}
-function ready(){load()}
+function ready(){load();findAV()}
+/* ===== ALL FOREX PAIRS =====
+   Deriv's active_symbols is often only part of the list, so we also read trading_times and then test every pair we still do not
+   have with one tiny candle request. Anything Deriv lists that is not in our catalog yet is added to it. Results are kept on the device for 3 days. */
+const tsym=n=>{const o=[];(function w(x){if(Array.isArray(x))x.forEach(w);else if(x&&typeof x=='object'){const s=x.symbol||x.underlying_symbol;if(typeof s=='string')o.push(s);Object.values(x).forEach(w)}})(n);return o};
+let FXB=0;
+async function findAV(){
+ if(FXB)return;FXB=1;
+ try{
+  const got=new Set();
+  for(const q of [{active_symbols:'brief'},{active_symbols:'brief',product_type:'basic'}]){try{const r=await send(Object.assign({},q));r.active_symbols.forEach(x=>{const s=x.symbol||x.underlying_symbol;if(s)got.add(s)})}catch(e){}}
+  try{tsym((await send({trading_times:'today'})).trading_times).forEach(s=>got.add(s))}catch(e){}
+  if(!got.size)return;
+  const fx=lsg('fx',{}),fresh=fx.t&&Date.now()-fx.t<3*864e5,okA=new Set(fresh?fx.ok:[]),noA=new Set(fresh?fx.no:[]);
+  okA.forEach(s=>got.add(s));
+  const learn=()=>{got.forEach(s=>{if(!/^frx[A-Z]{6}$/.test(s)||Object.values(CAT).some(c=>c.d==s))return;const k=s.slice(3);if(CAT[k])return;
+   CAT[k]={n:fxn(k),c:/^X(AU|AG|PD|PT)/.test(k)?'Commodities':'Forex',d:s,x:1}})};
+  learn();AV=new Set(got);
+  for(const k of Object.keys(CAT)){const c=CAT[k];if(c.c!='Forex'||got.has(c.d)||noA.has(c.d))continue;
+   if(!ok)break;
+   try{const r=await send({ticks_history:c.d,style:'candles',granularity:3600,end:'latest',count:1});if(r.candles&&r.candles.length){got.add(c.d);okA.add(c.d);AV.add(c.d)}}
+   catch(e){if(e&&e.code=='InvalidSymbol')noA.add(c.d)}
+   await wait(250)}
+  lss('fx',{t:Date.now(),ok:[...okA],no:[...noA]});
+ }finally{FXB=0}}
+
 /* ===== SIMULATION ENGINE =====
    Everything is built from 1-minute candles. The playhead moves through them; inside each minute the price follows
    open > low/high > high/low > close, so stop loss and take profit are decided in the order price really travelled. */
@@ -1106,7 +1134,7 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
 /* symbol search */
 let cat='All';
 function rM(){const q=$('#q').value.trim().toUpperCase();$$('#chips .b').forEach(b=>b.classList.toggle('on',b.dataset.c==cat));
- $('#rows').innerHTML=Object.keys(CAT).filter(s=>(cat=='All'||CAT[s].c==cat)&&(!AV||AV.has(CAT[s].d))&&(!q||s.includes(q)||CAT[s].n.toUpperCase().includes(q)))
+ $('#rows').innerHTML=Object.keys(CAT).filter(s=>(cat=='All'||CAT[s].c==cat)&&(AV?AV.has(CAT[s].d):!CAT[s].x)&&(!q||s.includes(q)||CAT[s].n.toUpperCase().includes(q)))
  .map(s=>`<div class="row" data-s="${s}"><b>${s}</b><span class="mu">${CAT[s].n.toUpperCase()}</span><span>${CAT[s].c}</span><span>Deriv</span><i></i></div>`).join('')}
 const openM=()=>{$('#modal').style.display='flex';$('#q').value='';cat='All';rM();$('#q').focus()},closeM=()=>$('#modal').style.display='none';
 $('#sb').onclick=$('#m2s').onclick=openM;$('#mX').onclick=closeM;$('#modal').onclick=e=>{if(e.target.id=='modal')closeM()};

@@ -259,9 +259,12 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const TF={'1m':60,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'8h':28800,'1D':86400,'1W':86400,'1M':86400,'1Y':86400};
 const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candles
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
-const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar'};
+const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar',SEK:'Swedish Krona',NOK:'Norwegian Krone',PLN:'Polish Zloty',MXN:'Mexican Peso',SGD:'Singapore Dollar',ZAR:'South African Rand',TRY:'Turkish Lira',HKD:'Hong Kong Dollar',CNH:'Chinese Yuan (offshore)',DKK:'Danish Krone',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',THB:'Thai Baht',XAU:'Gold',XAG:'Silver',XPD:'Palladium',XPT:'Platinum'};
 const CAT={};
-'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF'.split(' ').forEach(s=>CAT[s]={n:CN[s.slice(0,3)]+' / '+CN[s.slice(3)],c:'Forex',d:'frx'+s});
+const fxn=s=>(CN[s.slice(0,3)]||s.slice(0,3))+' / '+(CN[s.slice(3)]||s.slice(3));
+'EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF'.split(' ').forEach(s=>CAT[s]={n:fxn(s),c:'Forex',d:'frx'+s});
+/* The rest of the forex pairs (all majors and crosses, then the common exotics). x:1 = only shown once Deriv confirms it has the pair, see findAV() */
+'AUDNZD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURNZD GBPAUD GBPCAD GBPCHF GBPNZD NZDCAD NZDCHF NZDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR USDTRY USDHKD USDCNH USDDKK USDCZK USDHUF USDILS USDTHB EURNOK EURSEK EURPLN EURTRY EURDKK EURCZK EURHUF EURZAR GBPNOK GBPSEK GBPPLN GBPZAR AUDPLN AUDSGD NZDSGD SGDJPY ZARJPY NOKJPY SEKJPY'.split(' ').forEach(s=>CAT[s]={n:fxn(s),c:'Forex',d:'frx'+s,x:1});
 CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:'Bitcoin / U.S. Dollar',c:'Crypto',d:'cryBTCUSD'};
 for(const k in CIDX.LIST)CAT[k]={n:CIDX.LIST[k].n,c:'Indices',idx:CIDX.LIST[k]};
 /* Deriv synthetic indices: [our ticker, Deriv symbol, name, price decimals]. They trade 24/7. */
@@ -274,9 +277,9 @@ const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 I
 SYN.forEach(([k,d,n,p])=>CAT[k]={n,c:'Synthetic',d,syn:p});
 const isSyn=s=>!!(CAT[s]&&CAT[s].syn!=null);
 /* is this symbol available? an index needs all its pairs (USDSEK has a backup source) */
-const has=(s,set)=>!set||(CAT[s].idx?Object.keys(CAT[s].idx.w).every(p=>p=='USDSEK'||set.has('frx'+p)):set.has(CAT[s].d));
-const PR=s=>isSyn(s)?CAT[s].syn:CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
-const PIP=s=>isSyn(s)?10**-CAT[s].syn:CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
+const has=(s,set)=>!set?!CAT[s].x:(CAT[s].idx?Object.keys(CAT[s].idx.w).every(p=>p=='USDSEK'||set.has('frx'+p)):set.has(CAT[s].d));
+const PR=s=>isSyn(s)?CAT[s].syn:CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')||s.endsWith('HUF')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
+const PIP=s=>isSyn(s)?10**-CAT[s].syn:CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')||s.endsWith('HUF')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 /* ===== STORE ===== */
 const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;      // the signed-in user (null = cloud sync not set up yet)
 const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';                        // every account keeps its own copy on the device
@@ -330,8 +333,33 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
 addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
 const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
 function ready(){if(MUL.on)setTimeout(()=>MUL.P.forEach(mLoad),300);load().then(wlr);
- send({active_symbols:'brief',product_type:'basic'}).then(r=>{const first=!AV;AV=new Set(r.active_symbols.map(x=>x.symbol));
-  const miss=Object.keys(CAT).filter(k=>!has(k,AV));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
+ findAV()}
+
+/* ===== ALL FOREX PAIRS =====
+   Deriv's active_symbols is often only part of the list, so we also read trading_times and then test every pair we still do not
+   have with one tiny candle request. Anything Deriv lists that is not in our catalog yet is added to it. Results are kept on the device for 3 days. */
+const tsym=n=>{const o=[];(function w(x){if(Array.isArray(x))x.forEach(w);else if(x&&typeof x=='object'){const s=x.symbol||x.underlying_symbol;if(typeof s=='string')o.push(s);Object.values(x).forEach(w)}})(n);return o};
+let FXB=0;
+async function findAV(){
+ if(FXB)return;FXB=1;
+ try{
+  const got=new Set(),first=!AV;
+  for(const q of [{active_symbols:'brief'},{active_symbols:'brief',product_type:'basic'}]){try{const r=await send(Object.assign({},q));r.active_symbols.forEach(x=>{const s=x.symbol||x.underlying_symbol;if(s)got.add(s)})}catch(e){}}
+  try{tsym((await send({trading_times:'today'})).trading_times).forEach(s=>got.add(s))}catch(e){}
+  if(!got.size)return;
+  const fx=ls.g('fx',{}),fresh=fx.t&&Date.now()-fx.t<3*864e5,okA=new Set(fresh?fx.ok:[]),noA=new Set(fresh?fx.no:[]);
+  okA.forEach(s=>got.add(s));
+  const learn=()=>{got.forEach(s=>{if(!/^frx[A-Z]{6}$/.test(s)||Object.values(CAT).some(c=>c.d==s))return;const k=s.slice(3);if(CAT[k])return;
+   CAT[k]={n:fxn(k),c:/^X(AU|AG|PD|PT)/.test(k)?'Commodities':'Forex',d:s,x:1}})};
+  learn();AV=new Set(got);
+  for(const k of Object.keys(CAT)){const c=CAT[k];if(c.c!='Forex'||got.has(c.d)||noA.has(c.d))continue;
+   if(!ok)break;
+   try{const r=await send({ticks_history:c.d,style:'candles',granularity:3600,end:'latest',count:1});if(r.candles&&r.candles.length){got.add(c.d);okA.add(c.d);AV.add(c.d)}}
+   catch(e){if(e&&e.code=='InvalidSymbol')noA.add(c.d)}
+   await wait(250)}
+  ls.s('fx',{t:Date.now(),ok:[...okA],no:[...noA]});
+  if(first){const miss=Object.keys(CAT).filter(k=>!CAT[k].x&&!has(k,AV));if(miss.length)toast('Not available on Deriv: '+miss.join(', '))}
+ }finally{FXB=0}}
 /* download candles for one pair; if an older page fails we keep what we already have */
 /* Deriv can add a bogus first candle whose time is off the grid (it creeps forward with the clock while the market is closed, and each sync then left a copy behind).
    Real candles all sit on the same grid as the newest one, so anything off that grid is dropped. */
