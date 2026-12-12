@@ -140,6 +140,19 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 /* chart loading message */
 #ld{display:none;position:absolute;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;color:var(--mu);font-size:14px;text-align:center;padding:0 20px}
 #ld .b{pointer-events:auto;border:1px solid var(--bd);background:var(--pn);color:var(--tx)}
+/* multi-layout */
+#mul{display:none;position:absolute;inset:0;z-index:12;flex-direction:column;background:var(--bg);touch-action:pan-y}
+#mbar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--bd);background:var(--pn);font-size:12px;overflow-x:auto;white-space:nowrap}
+#mbar b{color:var(--ac);display:flex;align-items:center;gap:5px}#mbar .mgl{display:flex;gap:4px;margin-left:auto}#mbar .b{padding:4px 9px;font-size:12px;border:1px solid var(--bd);border-radius:6px}#mbar .b.on{background:var(--ac);color:#06251b;border-color:var(--ac)}
+#mgrid{flex:1;min-height:0;display:grid;gap:6px;padding:6px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.mpn{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:var(--bg)}
+.mph{flex:none;display:flex;align-items:center;gap:6px;padding:4px 6px;background:var(--pn);border-bottom:1px solid var(--bd);font-size:12px}
+.mph select{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:3px 4px;font:600 12px Inter,system-ui,sans-serif;max-width:104px}
+.mpp{margin-left:auto;font-weight:700;white-space:nowrap}.mpp small{font-weight:500;opacity:.85}.mpp.up{color:var(--up)}.mpp.dn{color:var(--dn)}
+.mph .b{padding:2px 5px;min-width:26px;height:26px}
+.mpc{position:relative;flex:1;min-height:0}
+.mpl{display:none;position:absolute;inset:34px 0 0 0;align-items:center;justify-content:center;color:var(--mu);font-size:13px;pointer-events:none;text-align:center;padding:0 12px}
+@media(max-width:767px){#mbar .mt,#mbar .lx,#mCnt{display:none}#mbar{gap:6px;overflow:visible}#mbar .mgl{margin-left:auto}.mph select{max-width:90px}}
 </style></head>
 <body class="t-ch">
 <div id="app">
@@ -169,6 +182,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
   <button class="b" id="bMs" aria-label="Market structure (HH, HL, LH, LL and CHoCH)" title="Market structure (HH, HL, LH, LL and CHoCH)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-9 5 6 4-8 4 5"/></svg></button>
   <button class="b" id="bCon" aria-label="Auto consolidation zones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
+  <button class="b" id="bMul" aria-label="Multi-layout: watch up to 4 pairs" title="Multi-Layout (up to 4 screens)"><i class="ph ph-squares-four"></i></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
   <button class="b" id="bClr" aria-label="Remove all drawings"><i class="ph ph-eraser"></i></button>
@@ -185,9 +199,13 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
    <span id="rpt" class="mu"></span><button class="b" id="rpx" aria-label="Exit replay"><i class="ph ph-x"></i></button></div>
   <div id="fb"><input type="color" id="fbC" aria-label="Color"><select id="fbW" aria-label="Line width"><option>1</option><option>2</option><option>3</option><option>4</option></select><input id="fbT" placeholder="Add text…" aria-label="Text"><button class="b" id="fbL" aria-label="Lock"><i class="ph ph-lock-open"></i></button><button class="b" id="fbD" aria-label="Duplicate"><i class="ph ph-copy"></i></button><button class="b" id="fbX" aria-label="Delete"><i class="ph ph-trash"></i></button></div>
   <button id="xfs">Exit Fullscreen</button>
+  <div id="mul"><div id="mbar"><b><i class="ph ph-squares-four"></i><span class="mt"> Multi-Layout</span></b><span id="mCnt" class="mu"></span>
+   <span class="mgl"><button class="b" data-c="1" title="One screen per row">▭ 1<span class="lx"> per row</span></button><button class="b" data-c="2" title="Two screens per row">▦ 2<span class="lx"> per row</span></button><button class="b dsk" data-c="4" title="All screens in one row">▥ One row</button></span>
+   <button class="b" id="mAdd">+ Add</button><button class="b" id="mClose" aria-label="Close multi-layout"><i class="ph ph-x"></i></button></div>
+   <div id="mgrid"></div></div>
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
  </main>
- <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbP" aria-label="Paper Trade"><i class="ph ph-flask"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
+ <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbP" aria-label="Paper Trade"><i class="ph ph-flask"></i></button><button class="b" id="mbG" aria-label="Multi-layout"><i class="ph ph-squares-four"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
  <aside id="wl"><div class="ph-h"><span>My Watchlist</span><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></div><div id="wlist"></div></aside>
  <footer id="bot"><span id="clock"></span></footer>
 </div>
@@ -296,7 +314,7 @@ const send=(o,limit=12e3)=>new Promise((res,rej)=>{if(!ok)return rej({message:'O
 function conn(){clearTimeout(retryT);opened=0;let w;try{w=ws=new WebSocket(ep?EP[1]+(S.app||1089):EP[0])}catch(e){return retry()}
  setTimeout(()=>{if(w==ws&&!opened)try{w.close()}catch(e){}},4e3);
  w.onopen=()=>{ok=opened=1;bo=1e3;lastMsg=Date.now();dot('#26a69a');ready()};
- w.onmessage=e=>{lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.ohlc)live(m.ohlc);const p=pend[m.req_id];if(p){delete pend[m.req_id];m.error?p[1](m.error):p[0](m)}};
+ w.onmessage=e=>{lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.ohlc){live(m.ohlc);mLive(m.ohlc)}const p=pend[m.req_id];if(p){delete pend[m.req_id];m.error?p[1](m.error):p[0](m)}};
  w.onclose=()=>{if(w!=ws)return;ok=0;dot('#f59e0b');failAll('Disconnected');if(!opened)ep=1-ep;retry()};
  w.onerror=()=>{}}
 function retry(){clearTimeout(retryT);retryT=setTimeout(conn,Math.min(bo,5e3));bo=Math.min(bo*2,3e4);if(bo>8e3)dot('#f6465d')}
@@ -308,10 +326,10 @@ setInterval(()=>{if(ok&&Date.now()-lastMsg>40e3)reconnect()},5e3);
 /* coming back to the app (or the internet coming back): the old connection is probably frozen, so start a fresh one */
 let hidAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}
- if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load()});
+ if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load();else syncTail()});
 addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
 const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
-function ready(){load().then(wlr);
+function ready(){if(MUL.on)setTimeout(()=>MUL.P.forEach(mLoad),300);load().then(wlr);
  send({active_symbols:'brief',product_type:'basic'}).then(r=>{const first=!AV;AV=new Set(r.active_symbols.map(x=>x.symbol));
   const miss=Object.keys(CAT).filter(k=>!has(k,AV));if(first&&miss.length)toast('Not available on Deriv: '+miss.join(', '))}).catch(()=>{})}
 /* download candles for one pair; if an older page fails we keep what we already have */
@@ -386,7 +404,7 @@ function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
+async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
  /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
  const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
  const days0=tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap);
@@ -425,17 +443,58 @@ async function load(){loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=TF[tf],p=PR(s
      if(my!=tok)return}}
    dbPut(store,{c:all,days:done});
    loading=0;show(trim(all));
-   send({forget_all:'candles'}).catch(()=>{});
-   if(CAT[sym].idx)isub(CAT[sym].idx,g,my);else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{});return}
+   ldFails=0;subLive(my);
+   [700,2500,7000].forEach(ms=>setTimeout(()=>{if(my==tok)syncTail()},ms));   // the candles were downloaded a moment ago: re-check what the market did since, so nothing is missed
+   return}
   catch(e){if(my!=tok)return;if(n<3){await wait(1500*(n+1));if(my!=tok)return;await online();if(my!=tok)return}}}
- loading=0;if(R.wait)view();const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles')}else setLd(m,1)}
-let lastLive=0,pollBusy=0;
+ loading=0;if(R.wait)view();const m="Couldn't load "+sym+' '+tf;if(D.length){setLd('');toast(m+' — showing saved candles, retrying')}else setLd(m,1)
+ ldFails++;clearTimeout(ldRetryT);ldRetryT=setTimeout(()=>{if(my==tok&&!loading)load()},Math.min(3e3*ldFails,3e4))}   // never stay stuck on old candles: keep trying in the background
+let lastLive=0,pollBusy=0,ldRetryT=0,ldFails=0,syncBusy=0,resubAt=0;
+/* start (or restart) the live stream for the open pair and timeframe */
+function subLive(my){const sym=S.sym,g=TF[S.tf];resubAt=Date.now();
+ send({forget_all:'candles'}).catch(()=>{});if(MUL.on)setTimeout(mSubs,300);
+ if(CAT[sym].idx)isub(CAT[sym].idx,g,my);
+ else send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:1,subscribe:1}).catch(()=>{})}
+/* Keeps the chart equal to the real market. Downloads the newest candles and puts them over what the chart shows:
+   fixes a stale or half-finished candle, fills candles that were missed (switching timeframe, a dropped stream, a sleeping tab)
+   and gives the previous candle its true final high, low and close. */
+async function syncTail(fromPoll){
+ if(syncBusy||loading||!ok||!RAW.length||document.hidden&&!fromPoll)return;
+ const my=tok,sym=S.sym,tf=S.tf,g=TF[tf];if(CAT[sym].idx)return;      // currency indices are rebuilt from their pairs by load()
+ syncBusy=1;
+ try{const l=RAW[RAW.length-1],need=Math.min(2500,Math.max(4,Math.ceil((Date.now()/1e3-l.time)/g)+3));
+  const r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:need},15e3);
+  if(my!=tok||loading||sym!=S.sym||tf!=S.tf||!RAW.length)return;
+  const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));if(!c.length)return;
+  const f=c[0].time,lastT=c[c.length-1].time,oldTail=new Map(),oldLast=RAW[RAW.length-1].time;
+  RAW.forEach(x=>{if(x.time>=f)oldTail.set(x.time,x)});
+  let firstDiff=Infinity;c.forEach(x=>{const o=oldTail.get(x.time);if(!o||o.open!=x.open||o.high!=x.high||o.low!=x.low||o.close!=x.close)firstDiff=Math.min(firstDiff,x.time)});
+  if(fromPoll)lastPaint=Date.now();
+  if(firstDiff==Infinity)return;
+  const newer=RAW.filter(x=>x.time>lastT);
+  RAW=RAW.filter(x=>x.time<f).concat(c,newer);CACHE[sym+'|'+tf+'|'+S.months]=RAW;
+  D=isAg(tf)?agg(RAW):RAW;const q=D[D.length-1];if(Q[sym]&&q)Q[sym].p=q.close;rWL();
+  if(R.on)return;
+  let done=0;
+  if(!isAg(tf)&&firstDiff>=oldLast){try{for(const x of c)if(x.time>=firstDiff)ser.update(x);newer.forEach(x=>ser.update(x));done=1}catch(e){}}   // only the newest candles changed: update them in place
+  if(!done){const keep=snapRange();ser.setData(D);if(keep)reload(keep)}
+  hdr()}
+ catch(e){}finally{syncBusy=0}}
+/* safety net: if the live stream has gone quiet, start it again; and every few seconds compare the chart with the real market */
+setInterval(()=>{if(document.hidden||!ok||loading||!RAW.length)return;
+ if(MUL.on)return;
+ if(Date.now()-lastLive>15e3&&Date.now()-resubAt>3e4)subLive(tok);
+ syncTail()},8e3);
+addEventListener('focus',()=>{if(ok&&!loading)syncTail()});
 function live(o,fromPoll){if(loading)return;if(!fromPoll&&+o.granularity==TF[S.tf])lastLive=Date.now();if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
- if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(!l||c.time>l.time)RAW.push(c);
- paint(c.close)}
+ const isNew=!l||c.time>l.time,gap=l&&c.time-l.time>TF[S.tf]*1.5;
+ if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(isNew)RAW.push(c);
+ paint(c.close);
+ if(isNew&&!fromPoll)setTimeout(()=>syncTail(),gap?0:400)}   // a new candle began: fetch the true final values of the one before it (and any candles missed)
 /* backup for the live stream: if no live candle has arrived for 4 seconds, ask for the newest candle every 2 seconds, so the chart keeps moving */
 async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||Date.now()-lastPaint<3e3)return;
+ if(!CAT[S.sym].idx){pollBusy=1;try{await syncTail(1)}finally{pollBusy=0}return}
  pollBusy=1;const my=tok,sym=S.sym,g=TF[S.tf],def=CAT[sym].idx,codes=def?Object.keys(def.w).filter(p=>p!='USDSEK').map(p=>'frx'+p):[CAT[sym].d];
  try{for(const code of codes){if(my!=tok||loading)break;
    try{const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count:1},8e3);
@@ -734,7 +793,7 @@ function dragMove(p){const{d,h,o}=drag;if(p.p==null)return;const f=v=>+v.toFixed
  else{const L=d.k=='long',e0=d.a.p;if(h=='sl'?(L?p.p<e0:p.p>e0):(L?p.p>e0:p.p<e0))d[h]=p.p}}
 /* price axis (right) and time axis (bottom) belong to the chart: never let drawings, tools or replay-pick react there */
 const onAxis=p=>p.x>=ts.width()||p.y>=H-ts.height();
-cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;if(MR){chart.priceScale('right').applyOptions({autoScale:false});MR=null}if(e.pointerType=='touch'&&p.x>=ts.width())chart.applyOptions({handleScroll:{vertTouchDrag:true}});return}   /* finger on the price axis: dragging up/down stretches or squeezes the price scale */TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
+cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb,#mul'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;if(MR){chart.priceScale('right').applyOptions({autoScale:false});MR=null}if(e.pointerType=='touch'&&p.x>=ts.width())chart.applyOptions({handleScroll:{vertTouchDrag:true}});return}   /* finger on the price axis: dragging up/down stretches or squeezes the price scale */TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
  if(R.pick){e.stopPropagation();const i=idxAt(p.t);if(i>=0)rpStart(i);return}
  if(tool){LK(1);e.stopPropagation();e.preventDefault();place(p);return}
  let h=handleAt(p.x,p.y),d=SEL;if(!h){const t=hit(p.x,p.y);if(t){SEL=d=t;h='move'}}
@@ -899,6 +958,134 @@ sheet.onclick=e=>{const b=e.target.closest('button');if(!b)return;shX();if(b.dat
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sheet,#mbS,#mbM'))shX()});
 /* rotating the phone: reset panels so the layout starts clean */
 mq.onchange=()=>{shX();document.body.classList.remove('tools');$('#mbD').classList.remove('on');setTool(null);tab('ch')};
+/* ===== MULTI-LAYOUT: watch up to 4 pairs at once, each with its own pair and timeframe ===== */
+const MTF=['1m','5m','15m','30m','1h','4h','1D','1W'];
+const MUL={on:0,P:[],cols:2,subAt:0,st:0};
+const mSyms=()=>Object.keys(CAT).filter(k=>!CAT[k].idx&&has(k,AV));
+function mAgg(a,tf){const o=[];a.forEach(c=>{const d=new Date(c.time*1e3),w=tf=='1W'?c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2:c.time,l=o[o.length-1];
+ if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push(Object.assign({},c,{time:w}))});return o}
+const mCols=()=>{const n=MUL.P.length;let c=MUL.cols;if(isMob()&&c>2)c=2;return Math.max(1,c==4?n:Math.min(c,n))};
+function mSave(){ls.s('mul',{c:MUL.cols,p:MUL.P.map(p=>({s:p.sym,t:p.tf}))})}
+function mDefaults(){MUL.cols=isMob()?1:2;const saved=ls.g('mul',null);if(saved&&Array.isArray(saved.p)&&saved.p.length){if([1,2,4].includes(saved.c)&&!(isMob()&&saved.c>2))MUL.cols=saved.c;
+  const ok2=saved.p.filter(x=>CAT[x.s]&&!CAT[x.s].idx&&MTF.includes(x.t)).slice(0,4);if(ok2.length)return ok2}
+ const base=[S.sym,...(S.wl||[]),'EURUSD','GBPUSD','XAUUSD','BTCUSD'].filter((s,i,a)=>CAT[s]&&!CAT[s].idx&&a.indexOf(s)==i).slice(0,4),tfs=[MTF.includes(S.tf)?S.tf:'15m','15m','1h','5m'];
+ return base.map((s,i)=>({s,t:tfs[i]}))}
+function mTheme(p){const L=document.body.classList.contains('light'),g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';
+ p.ch.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}})}
+function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
+ el.innerHTML='<div class="mph"><select class="mps" aria-label="Pair"></select><select class="mpt" aria-label="Timeframe"></select><span class="mpp"></span><button class="b mpr" aria-label="Fit chart" title="Fit chart"><i class="ph ph-arrows-in-line-vertical"></i></button><button class="b mpx" aria-label="Remove screen"><i class="ph ph-x"></i></button></div><div class="mpc"></div><div class="mpl"></div>';
+ const p={sym:cfg.s,tf:cfg.t,el,raw:[],D:[],tok:0,loading:0,lastLive:0,busy:0,pollAt:0};
+ const sel=el.querySelector('.mps');sel.innerHTML=mSyms().concat(mSyms().includes(p.sym)?[]:[p.sym]).map(s=>`<option value="${s}">${s}</option>`).join('');sel.value=p.sym;
+ const tsel=el.querySelector('.mpt');tsel.innerHTML=MTF.map(t=>`<option>${t}</option>`).join('');tsel.value=p.tf;
+ const box=el.querySelector('.mpc');
+ p.ch=LightweightCharts.createChart(box,{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+  timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:1.2},
+  handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true},mouseWheel:true,pinch:true},   // drag the price bar to stretch or squeeze the candles, double-click it to reset
+  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});                                    // on a phone an up-down swipe scrolls the page, left-right moves the chart
+ p.ser=p.ch.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false});
+ mTheme(p);mFmt(p);
+ p.ser.attachPrimitive({attached:q=>{p.rq=q.requestUpdate},detached:()=>{p.rq=null},updateAllViews(){},
+  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{try{mDrawings(p,sc.context,sc.mediaSize.width,sc.mediaSize.height)}catch(e){}})}})}]});
+ sel.onchange=()=>{p.sym=sel.value;mFmt(p);mSave();mLoad(p)};
+ tsel.onchange=()=>{p.tf=tsel.value;mSave();mLoad(p)};
+ el.querySelector('.mpr').onclick=()=>mFit(p);
+ el.querySelector('.mpx').onclick=()=>mRemove(p);
+ return p}
+/* your saved drawings, painted on each screen by the chart itself (same look as the main chart; read-only here) */
+function mDrawings(p,c,W,H){
+ if(S.hide||!p.D.length)return;const list=DR[p.sym]||[];if(!list.length)return;
+ const D=p.D,n=D.length,ts=p.ch.timeScale(),ser=p.ser,pr=PR(p.sym),pip=PIP(p.sym),ivl=p.tf=='1W'?604800:TF[p.tf],light=document.body.classList.contains('light'),last=D[n-1];
+ const LXp=l=>{const a=Math.floor(l),f=l-a,x0=ts.logicalToCoordinate(a);if(!f||x0==null)return x0;const x1=ts.logicalToCoordinate(a+1);return x1==null?null:x0+(x1-x0)*f};
+ const Xp=t=>{if(t>last.time)return LXp(n-1+(t-last.time)/ivl);if(t<D[0].time)return LXp((t-D[0].time)/ivl);
+  let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r<0?null:ts.timeToCoordinate(D[r].time)};
+ const Yp=v=>ser.priceToCoordinate(v),P2=a=>{if(!a)return null;const x=Xp(a.t),y=Yp(a.p);return x==null||y==null?null:[x,y]};
+ const ln=(a,b,cc,d)=>{c.beginPath();c.moveTo(a,b);c.lineTo(cc,d);c.stroke()};
+ c.save();c.font='600 11px Inter,sans-serif';c.textAlign='left';
+ list.forEach(d=>{try{
+  const col=d.col||'#2962ff';c.lineWidth=d.lw||1.5;c.strokeStyle=col;c.fillStyle=col+'26';c.textAlign='left';c.textBaseline='alphabetic';
+  if(d.k=='hl'){const y=Yp(d.a.p);if(y!=null){ln(0,y,W,y);c.fillStyle=col;c.fillText(d.a.p.toFixed(pr),6,y-4);if(d.text)c.fillText(d.text,70,y-4)}}
+  else if(d.sl!=null){   // long / short plan: green target zone, red stop zone, entry line
+   const A=P2(d.a),yS=Yp(d.sl),yT=Yp(d.tp);if(!A||yS==null||yT==null)return;
+   const L=d.k=='long',x0=A[0],w=d.w||130,x1=x0+w,e=d.a.p,cur=last.close,GR='8,153,129',RD='242,54,69',
+    zone=(yb,rgb,a)=>{c.fillStyle='rgba('+rgb+','+a+')';c.fillRect(x0,Math.min(A[1],yb),w,Math.abs(yb-A[1]))};
+   zone(yT,GR,.16);zone(yS,RD,.16);
+   let ent=0,out=null;if(d.a.t<last.time+ivl){let j=-1,lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=d.a.t){r=m;lo=m+1}else hi=m-1}
+    for(let k=Math.max(0,r);k<n;k++){const x=D[k];if(x.low<=e&&e<=x.high){j=k;break}}
+    if(j>=0){ent=1;for(let k=j+1;k<n;k++){const x=D[k];if(L?x.low<=d.sl:x.high>=d.sl){out='sl';break}if(L?x.high>=d.tp:x.low<=d.tp){out='tp';break}}}}
+   if(ent){if(out=='tp')zone(yT,GR,.38);else if(out=='sl')zone(yS,RD,.38);
+    else{const win=L?cur>e:cur<e,lim=win?(L?Math.min(cur,d.tp):Math.max(cur,d.tp)):(L?Math.max(cur,d.sl):Math.min(cur,d.sl)),yy=Yp(lim);if(yy!=null&&cur!==e)zone(yy,win?GR:RD,.38)}}
+   c.lineWidth=1;c.strokeStyle='#f23645';ln(x0,yS,x1,yS);c.strokeStyle='#089981';ln(x0,yT,x1,yT);c.strokeStyle=light?'#434651':'#d1d4dc';ln(x0,A[1],x1,A[1])}
+  else{const A=P2(d.a),B=P2(d.b);if(!A||!B)return;
+   if(d.k=='fib'){const x0=Math.min(A[0],B[0]),x1=Math.max(A[0],B[0]),pal=!d.col,ys=FIB.map(([r])=>Yp(fibP(d,r)));
+    c.save();c.setLineDash([4,4]);c.strokeStyle='#787b86';c.lineWidth=1;ln(A[0],A[1],B[0],B[1]);c.restore();
+    FIB.forEach(([r,cc],i)=>{const y=ys[i];if(y==null)return;const lc=pal?cc:col;
+     if(i>0&&ys[i-1]!=null){c.fillStyle=(pal?FIB[i][1]:col)+'1f';c.fillRect(x0,Math.min(y,ys[i-1]),x1-x0,Math.abs(y-ys[i-1]))}
+     c.strokeStyle=lc;c.lineWidth=1;ln(x0,y,x1,y);c.fillStyle=lc;c.fillText(r+' ('+fibP(d,r).toFixed(pr)+')',x0+4,y-4)})}
+   else if(d.k=='tl'){ln(A[0],A[1],B[0],B[1]);if(d.text){c.fillStyle=col;c.textAlign='center';c.fillText(d.text,(A[0]+B[0])/2,(A[1]+B[1])/2-8)}}
+   else{c.fillRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);c.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);if(d.text){c.fillStyle=col;c.fillText(d.text,Math.min(A[0],B[0])+6,Math.min(A[1],B[1])+14)}}}
+ }catch(e){}});
+ c.restore()}
+function mFmt(p){const d=PR(p.sym);p.ser.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}})}
+function mFit(p){try{p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length;p.ch.timeScale().setVisibleLogicalRange({from:n-120,to:n+8})}catch(e){}}
+function mMsg(p,t){p.el.querySelector('.mpl').textContent=t||'';p.el.querySelector('.mpl').style.display=t?'flex':'none'}
+function mPrice(p){const n=p.D.length;if(!n)return;const c=p.D[n-1],pc=p.D[n-2],ch=pc?c.close-pc.close:c.close-c.open,up=ch>=0,f=PR(p.sym),e=p.el.querySelector('.mpp');
+ e.className='mpp '+(up?'up':'dn');e.innerHTML=c.close.toFixed(f)+' <small>'+(up?'+':'')+(ch/(pc?pc.close:c.open)*100).toFixed(2)+'%</small>'}
+const mDraw=p=>{p.D=isAg(p.tf)?mAgg(p.raw,p.tf):p.raw};
+async function mLoad(p){const my=++p.tok;p.loading=1;p.raw=[];p.D=[];p.ser.setData([]);mMsg(p,'Loading '+p.sym+'…');
+ const g=TF[p.tf],ag=p.tf=='1W',count=ag?3000:g<=300?2000:1500,code=CAT[p.sym].d;
+ for(let n=0;n<4;n++){
+  try{await online(8e3);if(my!=p.tok||!MUL.on)return;
+   const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count},2e4);if(my!=p.tok||!MUL.on)return;
+   const raw=uniq((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})));if(!raw.length)throw{message:'No data'};
+   p.raw=raw;mDraw(p);p.ser.setData(p.D);mFit(p);mPrice(p);p.loading=0;p.lastLive=0;mMsg(p,'');mSubsSoon();return}
+  catch(e){if(my!=p.tok)return;if(n<3)await wait(1200*(n+1))}}
+ p.loading=0;mMsg(p,"Couldn't load "+p.sym+' '+p.tf+' — retrying…');setTimeout(()=>{if(my==p.tok&&MUL.on)mLoad(p)},4000)}
+/* live stream: one subscription per different pair+timeframe, every screen showing it is updated */
+function mSubs(){if(!ok||!MUL.on)return;MUL.subAt=Date.now();const seen=new Set();send({forget_all:'candles'}).catch(()=>{});
+ MUL.P.forEach(p=>{const k=CAT[p.sym].d+'|'+TF[p.tf];if(seen.has(k))return;seen.add(k);
+  send({ticks_history:CAT[p.sym].d,style:'candles',granularity:TF[p.tf],end:'latest',count:1,subscribe:1}).catch(()=>{})})}
+function mSubsSoon(){clearTimeout(MUL.st);MUL.st=setTimeout(mSubs,250)}
+function mLive(o){if(!MUL.on)return;MUL.P.forEach(p=>{if(p.loading||!p.raw.length||o.symbol!=CAT[p.sym].d||+o.granularity!=TF[p.tf])return;
+  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=p.raw[p.raw.length-1];p.lastLive=Date.now();
+  const isNew=c.time>l.time;if(c.time==l.time)p.raw[p.raw.length-1]=c;else if(isNew)p.raw.push(c);else return;
+  mDraw(p);p.ser.update(p.D[p.D.length-1]);mPrice(p);if(isNew)setTimeout(()=>mSync(p),400)})}   // new candle: fetch the true final values of the one before it
+async function mSync(p){if(p.busy||p.loading||!ok||!p.raw.length||!MUL.on)return;p.busy=1;const my=p.tok,sym=p.sym,tf=p.tf,g=TF[tf];
+ try{const l=p.raw[p.raw.length-1],need=Math.min(2500,Math.max(4,Math.ceil((Date.now()/1e3-l.time)/g)+3));
+  const r=await send({ticks_history:CAT[sym].d,style:'candles',granularity:g,end:'latest',count:need},15e3);
+  if(my!=p.tok||p.loading||sym!=p.sym||tf!=p.tf)return;
+  const c=(r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}));if(!c.length)return;
+  const f=c[0].time,lastT=c[c.length-1].time,oldLast=p.raw[p.raw.length-1].time,old=new Map();p.raw.forEach(x=>{if(x.time>=f)old.set(x.time,x)});
+  let diff=Infinity;c.forEach(x=>{const o=old.get(x.time);if(!o||o.open!=x.open||o.high!=x.high||o.low!=x.low||o.close!=x.close)diff=Math.min(diff,x.time)});
+  if(diff==Infinity)return;
+  const newer=p.raw.filter(x=>x.time>lastT);p.raw=p.raw.filter(x=>x.time<f).concat(c,newer);mDraw(p);
+  let done=0;if(!isAg(tf)&&tf!='1W'&&diff>=oldLast){try{c.forEach(x=>{if(x.time>=diff)p.ser.update(x)});newer.forEach(x=>p.ser.update(x));done=1}catch(e){}}
+  if(!done){const r0=p.ch.timeScale().getVisibleLogicalRange();p.ser.setData(p.D);if(r0)p.ch.timeScale().setVisibleLogicalRange(r0)}
+  mPrice(p)}
+ catch(e){}finally{p.busy=0}}
+/* safety net: a screen whose stream is quiet is checked against the real market, and the streams are restarted if all went quiet */
+setInterval(()=>{if(!MUL.on||document.hidden||!ok)return;const now=Date.now();let quiet=0;
+ MUL.P.forEach(p=>{if(p.loading||!p.raw.length)return;const q=now-p.lastLive;if(q>8e3)quiet++;
+  if(q>5e3&&now>=p.pollAt&&!p.busy){p.pollAt=now+(q>6e4?2e4:5e3);mSync(p)}});
+ if(quiet&&now-MUL.subAt>3e4)mSubs()},2e3);
+function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n/c),mob=isMob(),min=mob?(c==1?330:250):(c==1?300:240);
+ g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=`repeat(${rows},minmax(${min}px,1fr))`;
+ $$('#mbar [data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c==MUL.cols));$('#mAdd').style.display=n>=4?'none':'';$('#mCnt').textContent=n+(n==1?' screen':' screens');
+ MUL.P.forEach(p=>p.el.querySelector('.mpx').style.display=n<=1?'none':'')}
+function mAdd(){if(MUL.P.length>=4)return;const used=MUL.P.map(p=>p.sym),sym=mSyms().find(s=>!used.includes(s))||'EURUSD',p=mPanel({s:sym,t:'15m'});
+ MUL.P.push(p);$('#mgrid').appendChild(p.el);mLayout();mSave();mLoad(p)}
+function mRemove(p){if(MUL.P.length<=1)return;p.tok++;MUL.P=MUL.P.filter(x=>x!==p);try{p.ch.remove()}catch(e){}p.el.remove();mLayout();mSave();mSubsSoon()}
+function mOpen(){if(MUL.on)return;if(isMob())tab('ch');MUL.on=1;$('#mul').style.display='flex';$('#bMul').classList.add('on');$('#mbG').classList.add('on');
+ const g=$('#mgrid');g.innerHTML='';MUL.P=mDefaults().map(mPanel);MUL.P.forEach(p=>g.appendChild(p.el));mLayout();
+ MUL.P.forEach((p,i)=>setTimeout(()=>{if(MUL.on)mLoad(p)},i*120))}
+function mClose(){if(!MUL.on)return;MUL.on=0;clearTimeout(MUL.st);MUL.P.forEach(p=>{p.tok++;try{p.ch.remove()}catch(e){}});MUL.P=[];$('#mgrid').innerHTML='';
+ $('#mul').style.display='none';$('#bMul').classList.remove('on');$('#mbG').classList.remove('on');
+ if(ok){subLive(tok);syncTail()}}   // give the main chart its live stream back and catch it up
+const mToggle=()=>MUL.on?mClose():mOpen();
+$('#bMul').onclick=mToggle;$('#mbG').onclick=mToggle;$('#mClose').onclick=mClose;$('#mAdd').onclick=mAdd;
+$$('#mbar [data-c]').forEach(b=>b.onclick=()=>{MUL.cols=+b.dataset.c;mSave();mLayout()});
+new MutationObserver(()=>MUL.P.forEach(mTheme)).observe(document.body,{attributes:true,attributeFilter:['class']});
+addEventListener('resize',()=>{if(MUL.on)mLayout()});
+setInterval(()=>{if(!MUL.on)return;MUL.P.forEach(p=>{const k=JSON.stringify([DR[p.sym]||[],S.hide,document.body.classList.contains('light')]);if(k!==p.dk){p.dk=k;if(p.rq)p.rq()}})},400);
 conn();
 };
 /* ===== LOGIN SCREEN ===== */
