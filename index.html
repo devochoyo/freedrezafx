@@ -472,7 +472,7 @@ async function syncTail(fromPoll){
   if(fromPoll)lastPaint=Date.now();
   if(firstDiff==Infinity)return;
   const newer=RAW.filter(x=>x.time>lastT);
-  RAW=RAW.filter(x=>x.time<f).concat(c,newer);CACHE[sym+'|'+tf+'|'+S.months]=RAW;
+  const n0=RAW.length;RAW=RAW.filter(x=>x.time<f).concat(c,newer);CACHE[sym+'|'+tf+'|'+S.months]=RAW;if(RAW.length!=n0)dbg('SYNC len '+n0+'->'+RAW.length+' fetched='+c.length+' f='+f+' lastT='+lastT);
   D=isAg(tf)?agg(RAW):RAW;const q=D[D.length-1];if(Q[sym]&&q)Q[sym].p=q.close;rWL();
   if(R.on)return;
   let done=0;
@@ -486,10 +486,16 @@ setInterval(()=>{if(document.hidden||!ok||loading||!RAW.length)return;
  if(Date.now()-lastLive>15e3&&Date.now()-resubAt>3e4)subLive(tok);
  syncTail()},8e3);
 addEventListener('focus',()=>{if(ok&&!loading)syncTail()});
+/* debug overlay: open the app with ?debug on the address to see what adds candles (off otherwise) */
+const DBG=/[?&]debug/.test(location.search),DBL=[];
+function dbg(t){if(!DBG)return;DBL.push(new Date().toISOString().slice(11,19)+' '+t);if(DBL.length>14)DBL.shift();let e=document.getElementById('dbgBox');
+ if(!e){e=document.createElement('div');e.id='dbgBox';e.style.cssText='position:fixed;left:4px;top:60px;z-index:99999;max-width:96vw;background:rgba(0,0,0,.78);color:#0f0;font:10px/1.35 monospace;padding:4px 6px;pointer-events:none;white-space:pre-wrap;border-radius:6px';document.body.appendChild(e)}
+ e.textContent=DBL.join('\n')}
+if(DBG)setInterval(()=>{try{const n=RAW.length,a=RAW[n-1],b=RAW[n-2];dbg('n='+n+' tf='+S.tf+' last='+(a?a.time+' c='+a.close:'-')+' prev='+(b?b.time:'-')+' ok='+ok)}catch(e){}},3000);
 function live(o,fromPoll){if(loading)return;if(!fromPoll&&+o.granularity==TF[S.tf])lastLive=Date.now();if(CAT[S.sym].idx)return ilive(o);if(!RAW.length||o.symbol!=CAT[S.sym].d||+o.granularity!=TF[S.tf])return;
  const c={time:+o.open_time,open:+o.open,high:+o.high,low:+o.low,close:+o.close},l=RAW[RAW.length-1];
  const isNew=!l||c.time>l.time,gap=l&&c.time-l.time>TF[S.tf]*1.5;
- if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(isNew)RAW.push(c);
+ if(l&&l.time==c.time)RAW[RAW.length-1]=c;else if(isNew){RAW.push(c);dbg((fromPoll?'POLL':'LIVE')+' +bar t='+c.time+' last='+(l?l.time:'-')+' d='+(l?c.time-l.time:'-')+' O'+c.open+' H'+c.high+' L'+c.low+' C'+c.close+' g='+o.granularity)}
  paint(c.close);
  if(isNew&&!fromPoll)setTimeout(()=>syncTail(),gap?0:400)}   // a new candle began: fetch the true final values of the one before it (and any candles missed)
 /* backup for the live stream: if no live candle has arrived for 4 seconds, ask for the newest candle every 2 seconds, so the chart keeps moving */
