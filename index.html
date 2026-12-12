@@ -182,6 +182,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
   <button class="b" id="bMs" aria-label="Market structure (HH, HL, LH, LL and CHoCH)" title="Market structure (HH, HL, LH, LL and CHoCH)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-9 5 6 4-8 4 5"/></svg></button>
   <button class="b" id="bCon" aria-label="Auto consolidation zones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
+  <button class="b" id="bSes" aria-label="Trading sessions (Asia, London, New York)" title="Trading sessions (Asia, London, New York)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
   <button class="b" id="bMul" aria-label="Multi-layout: watch up to 4 pairs" title="Multi-Layout (up to 4 screens)"><i class="ph ph-squares-four"></i></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
@@ -724,7 +725,7 @@ function conDetect(D,n,g){
   for(let m=p.b+1;ok&&m<q.a;m++)if(D[m].close>hi+tol||D[m].close<lo-tol)ok=false;
   if(ok){out.splice(k-1,2,{a:p.a,b:q.b,hi,lo})}else k++}
  out.forEach(b=>b.act=b.b==n-1);return out}
-let CONON=ls.g('con',0),conK='',conV=[];
+let CONON=ls.g('con',0),conK='',conV=[],SESON=ls.g('ses',0);
 function conCalc(){const n=N();if(n<40||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==conK)return conV;conK=k;return conV=conDetect(D,n,iv())}
 function conDraw(){const v=conCalc();if(!v.length)return;ctx.save();ctx.font='600 10px Inter,system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
  v.forEach(b=>{const xa=X(D[b.a].time),xb=X(D[b.b].time),y1=Y(b.hi),y2=Y(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
@@ -787,16 +788,47 @@ function msDraw(){const v=msCalc();if(!v)return;const z=v.z;ctx.save();ctx.lineJ
   ctx.strokeStyle=ctx.fillStyle='#ff9800';ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();ctx.textBaseline='bottom';ctx.fillText('CHoCH',(x1+x2)/2,y-3)});
  ctx.restore()}
 
+/* ===== TRADING SESSIONS (Asia, London, New York boxes) =====
+   Each session is a box from its first to its last candle, as tall as the highest high and lowest low inside it.
+   Session hours are set in each market's OWN time zone (Tokyo, London, New York), so they move correctly when daylight saving changes.
+   The label shows the name and the hours in YOUR device time zone. Weekends are skipped.
+   Shown on 1h and lower timeframes only (on higher ones a session is too short to read as a box). Only candles up to the current/replay candle are used. */
+const SES=[{n:'Asia',z:'Asia/Tokyo',a:9,b:18,c:'255,152,0'},{n:'London',z:'Europe/London',a:8,b:17,c:'76,175,80'},{n:'New York',z:'America/New_York',a:8,b:17,c:'33,150,243'}];
+const SES_MAX=3600,sesFm={};
+let sesHf=null;
+function sesHM(t){try{sesHf=sesHf||new Intl.DateTimeFormat([],{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});return sesHf.format(new Date(t*1e3))}catch(e){return new Date(t*1e3).toISOString().slice(11,16)}}
+function sesOff(t,z){let f=sesFm[z];if(!f)f=sesFm[z]=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const o={};f.formatToParts(new Date(t*1e3)).forEach(p=>o[p.type]=p.value);return Date.UTC(+o.year,+o.month-1,+o.day,+o.hour,+o.minute,+o.second)/1e3-t}
+function sesAt(y,m,d,h,z){const g=Date.UTC(y,m,d,h)/1e3;let t=g-sesOff(g,z);t=g-sesOff(t,z);return t}
+function sesIx(A,t,n){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(A[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
+function sesBuild(A,n,ivl){const o=[];if(!n||!A[n-1]||!(ivl<=SES_MAX))return o;const t0=A[0].time,t1=A[n-1].time;
+ for(let k=Math.floor(t0/86400)-1,k1=Math.floor(t1/86400)+1;k<=k1;k++){const dt=new Date(k*864e5),wd=dt.getUTCDay();if(wd==0||wd==6)continue;
+  const y=dt.getUTCFullYear(),m=dt.getUTCMonth(),d=dt.getUTCDate();
+  SES.forEach(q=>{const s=sesAt(y,m,d,q.a,q.z),e=sesAt(y,m,d,q.b,q.z);if(e<=t0||s>t1)return;
+   const a=sesIx(A,s-1,n)+1,b=sesIx(A,e-1,n);if(a>b||a>=n)return;let hi=-Infinity,lo=Infinity;
+   for(let i=a;i<=b;i++){if(A[i].high>hi)hi=A[i].high;if(A[i].low<lo)lo=A[i].low}
+   o.push({q,a,b,hi,lo,act:b==n-1&&t1+ivl<e,lb:q.n+' '+sesHM(s)+'–'+sesHM(e)})})}
+ return o}
+function sesPaint(c,v,A,xi,yf,W){if(!v||!v.length)return;c.save();c.font='600 10px Inter,system-ui,sans-serif';c.textAlign='center';c.lineWidth=1;
+ v.forEach(b=>{const xa=xi(b.a),xb=xi(b.b),y1=yf(b.hi),y2=yf(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
+  const hw=b.b>b.a?(xb-xa)/(b.b-b.a)/2:4,x1=xa-hw,x2=xb+hw;if(x2<0||x1>W)return;
+  c.fillStyle='rgba('+b.q.c+',.09)';c.fillRect(x1,y1,x2-x1,y2-y1);c.strokeStyle='rgba('+b.q.c+',.75)';c.setLineDash(b.act?[4,3]:[]);c.strokeRect(x1+.5,y1+.5,x2-x1-1,y2-y1-1);c.setLineDash([]);
+  const l=Math.max(x1,0),r=Math.min(x2,W),av=r-l-8;let tx=b.lb;if(c.measureText(tx).width>av)tx=b.q.n;if(c.measureText(tx).width>av)return;
+  c.fillStyle='rgba('+b.q.c+',1)';const up=y1>=14;c.textBaseline=up?'bottom':'top';c.fillText(tx,(l+r)/2,up?y1-3:y1+3)});
+ c.restore()}
+let sesK='',sesV=[];
+function sesCalc(){const n=N();if(!n||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.high+L.low+L.close;if(k==sesK)return sesV;sesK=k;return sesV=sesBuild(D,n,iv())}
+function sesDraw(){sesPaint(ctx,sesCalc(),D,i=>X(D[i].time),Y,W)}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
-  try{if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(CONON&&D.length)conDraw();if(MSON&&D.length)msDraw();if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
+  try{if(SESON&&D.length)sesDraw();if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(CONON&&D.length)conDraw();if(MSON&&D.length)msDraw();if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
- const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,BOSON,MSON,CONON]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
+ const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,S.tf,BOSON,MSON,CONON,SESON]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
 requestAnimationFrame(loop);
 function near(d,x,y){if(d.k=='hl'){const v=Y(d.a.p);return v!=null&&Math.abs(y-v)<TOL}
  if(d.sl!=null){const g=geom(d);return !!g&&x>=g.x&&x<=g.x+g.w&&y>=Math.min(g.y,g.yS,g.yT)&&y<=Math.max(g.y,g.yS,g.yT)}
@@ -900,6 +932,8 @@ $$('[data-tool]').forEach(b=>b.onclick=()=>{tmp=null;setTool(b.dataset.tool)});
 $('#bBos').classList.toggle('on',!!BOSON);
 $('#bCon').classList.toggle('on',!!CONON);
 $('#bCon').onclick=()=>{CONON=CONON?0:1;ls.s('con',CONON);$('#bCon').classList.toggle('on',!!CONON);toast(CONON?'Consolidation on':'Consolidation off');if(rq)rq()};
+$('#bSes').classList.toggle('on',!!SESON);
+$('#bSes').onclick=()=>{SESON=SESON?0:1;ls.s('ses',SESON);$('#bSes').classList.toggle('on',!!SESON);toast(SESON?(iv()>SES_MAX?'Sessions on · shown on 1h and lower timeframes':'Sessions on · Asia, London, New York (your time)'):'Sessions off');if(rq)rq()};
 $('#bMs').classList.toggle('on',!!MSON);
 $('#bMs').onclick=()=>{MSON=MSON?0:1;ls.s('ms',MSON);$('#bMs').classList.toggle('on',!!MSON);toast(MSON?'Market structure on':'Market structure off');if(rq)rq()};
 $('#bBos').onclick=()=>{BOSON=BOSON?0:1;ls.s('bos',BOSON);$('#bBos').classList.toggle('on',!!BOSON);toast(BOSON?'BOS on':'BOS off');if(rq)rq()};
@@ -1029,7 +1063,11 @@ function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
  el.querySelector('.mpx').onclick=()=>mRemove(p);
  return p}
 /* your saved drawings, painted on each screen by the chart itself (same look as the main chart; read-only here) */
+function mSes(p,c,W){const n=p.D.length;if(!n)return;const L=p.D[n-1],ivl=p.tf=='1W'?604800:TF[p.tf];if(!(ivl<=SES_MAX))return;
+ const k=p.sym+p.tf+n+L.time+L.high+L.low+L.close;if(k!=p.sk){p.sk=k;p.sv=sesBuild(p.D,n,ivl)}
+ const t=p.ch.timeScale(),sr=p.ser;sesPaint(c,p.sv,p.D,i=>t.timeToCoordinate(p.D[i].time),v=>sr.priceToCoordinate(v),W)}
 function mDrawings(p,c,W,H){
+ if(SESON)try{mSes(p,c,W)}catch(e){}
  if(S.hide||!p.D.length)return;const list=DR[p.sym]||[];if(!list.length)return;
  const D=p.D,n=D.length,ts=p.ch.timeScale(),ser=p.ser,pr=PR(p.sym),pip=PIP(p.sym),ivl=p.tf=='1W'?604800:TF[p.tf],light=document.body.classList.contains('light'),last=D[n-1];
  const LXp=l=>{const a=Math.floor(l),f=l-a,x0=ts.logicalToCoordinate(a);if(!f||x0==null)return x0;const x1=ts.logicalToCoordinate(a+1);return x1==null?null:x0+(x1-x0)*f};
@@ -1122,7 +1160,7 @@ $('#bMul').onclick=mToggle;$('#mbG').onclick=mToggle;$('#mClose').onclick=mClose
 $$('#mbar [data-c]').forEach(b=>b.onclick=()=>{MUL.cols=+b.dataset.c;mSave();mLayout()});
 new MutationObserver(()=>MUL.P.forEach(mTheme)).observe(document.body,{attributes:true,attributeFilter:['class']});
 addEventListener('resize',()=>{if(MUL.on)mLayout()});
-setInterval(()=>{if(!MUL.on)return;MUL.P.forEach(p=>{const k=JSON.stringify([DR[p.sym]||[],S.hide,document.body.classList.contains('light')]);if(k!==p.dk){p.dk=k;if(p.rq)p.rq()}})},400);
+setInterval(()=>{if(!MUL.on)return;MUL.P.forEach(p=>{const k=JSON.stringify([DR[p.sym]||[],S.hide,document.body.classList.contains('light'),SESON,p.D.length,p.tf,p.sym]);if(k!==p.dk){p.dk=k;if(p.rq)p.rq()}})},400);
 conn();
 };
 /* ===== LOGIN SCREEN ===== */
