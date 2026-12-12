@@ -48,7 +48,12 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 .wi .rm{position:absolute;right:4px;top:4px;display:none;color:var(--mu)}.wi:hover .rm{display:block}
 #bot{grid-column:2/4;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;border-top:1px solid var(--bd);color:var(--mu)}
 .pane{display:none;position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,94vw);max-height:80vh;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:16px}
-body.t-tr #tr,body.t-st #st{display:block}
+body.t-tr #tr,body.t-st #st,body.t-ck #ck{display:block}
+.wlb{display:flex;gap:2px}#wlCap{display:none;font-size:12px;color:var(--mu);margin:0 0 8px}
+#ckb{max-width:560px;margin:0 auto}.ckp{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--mu);font-size:13px}.ckp .b{border:1px solid var(--bd)}
+.cki{display:flex;align-items:center;gap:12px;padding:13px 10px;border:1px solid var(--bd);border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:15px;line-height:1.35}
+.cki input{width:22px;height:22px;flex:none;accent-color:var(--ac)}.cki .n{width:20px;flex:none;color:var(--mu);font-weight:600}.cki.on{opacity:.6}.cki.on .t{text-decoration:line-through}
+.ckn{margin:2px 0 12px;font-size:13px;color:var(--mu)}
 .pane h3{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
 .stats div{background:var(--pn);border-radius:8px;padding:8px}.stats b{display:block;font-size:16px;margin-top:2px}
@@ -165,6 +170,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button>
   <button class="b" id="bPt" aria-label="Paper Trade"><i class="ph ph-flask"></i><span>Paper Trade</span></button>
   <span class="sp"></span><span id="dot" title="Connection"></span>
+  <button class="b dsk" id="bCk" aria-label="Trading checklist" title="Trading checklist"><i class="ph ph-list-checks"></i></button>
   <button class="b dsk" id="bTr" aria-label="Trade log"><i class="ph ph-notebook"></i></button>
   <button class="b dsk" id="bSt" aria-label="Settings"><i class="ph ph-gear"></i></button>
   <button class="b dsk" id="bCam" aria-label="Screenshot"><i class="ph ph-camera"></i></button>
@@ -207,15 +213,16 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
  </main>
  <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbP" aria-label="Paper Trade"><i class="ph ph-flask"></i></button><button class="b" id="mbG" aria-label="Multi-layout"><i class="ph ph-squares-four"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
- <aside id="wl"><div class="ph-h"><span>My Watchlist</span><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></div><div id="wlist"></div></aside>
+ <aside id="wl"><div class="ph-h"><span>My Watchlist</span><span class="wlb"><button class="b" id="wlSes" aria-label="Show only the pairs for the current session" title="Session pairs: show only the pairs for the session you are in"><i class="ph ph-timer"></i></button><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></span></div><div id="wlCap"></div><div id="wlist"></div></aside>
  <footer id="bot"><span id="clock"></span></footer>
 </div>
 <nav id="nav">
  <button data-t="wl"><i class="ph ph-list-bullets"></i>Watchlist</button>
  <button data-t="ch"><svg class="ci" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 14v3M17 6v3M17 18v3"/><rect x="4.5" y="6" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1"/></svg>Chart</button>
- <button data-t="tr"><i class="ph ph-notebook"></i>Trades</button>
+ <button data-t="ck"><i class="ph ph-list-checks"></i>Checklist</button>
  <button data-t="st"><i class="ph ph-gear"></i>Settings</button>
 </nav>
+<section class="pane" id="ck"><h3><span>Trading checklist</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3><div id="ckb"></div></section>
 <section class="pane" id="tr"><h3><span>Trade log</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3><div id="trb"></div></section>
 <section class="pane" id="st"><h3><span>Settings</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="set"><span>Account</span><span id="acEmail">Not signed in</span><button class="b" id="acOut" style="border:1px solid var(--bd)">Sign out</button></div>
@@ -305,7 +312,7 @@ let cp=null;const confirm2=(m,fn)=>{if(cp==m){cp=null;fn()}else{cp=m;toast(m+' �
 const mq=matchMedia('(max-width:767px)'),isMob=()=>mq.matches;
 const dl=(n,b)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)};
 /* ===== DERIV (data client) ===== */
-let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={},lastMsg=0,retryT=0,loading=0,wlBusy=0,shown='';
+let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={},lastMsg=0,retryT=0,loading=0,wlBusy=0,wlAgain=0,shown='';
 const CACHE={};            // candles already loaded in this visit: switching back to a pair shows them straight away
 const dot=c=>$('#dot').style.background=c;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -540,15 +547,15 @@ async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||D
     if(c)live({symbol:code,granularity:g,open_time:c.epoch,open:c.open,high:c.high,low:c.low,close:c.close},1)}catch(e){}}}
  finally{pollBusy=0}}
 setInterval(poll,2e3);
-async function wlr(){if(wlBusy)return;wlBusy=1;
- try{for(const s of S.wl){while(loading&&ok)await wait(400);if(!ok)break;
+async function wlr(){if(wlBusy){wlAgain=1;return}wlBusy=1;
+ try{for(const s of wlSyms()){while(loading&&ok)await wait(400);if(!ok)break;
   try{let c;
    if(CAT[s].idx){const def=CAT[s].idx,series={};
     for(const p in def.w)series[p]=await leg(p,86400,10,tok);
     c=CIDX.build(def,series,86400).slice(-2)}
    else c=(await send({ticks_history:CAT[s].d,style:'candles',granularity:86400,end:'latest',count:2})).candles;
    if(c&&c.length)Q[s]={p:+c[c.length-1].close,pc:c.length>1?+c[0].close:+c[0].open};rWL()}catch(e){}}}
- finally{wlBusy=0}}
+ finally{wlBusy=0;if(wlAgain){wlAgain=0;setTimeout(wlr,0)}}}
 setInterval(wlr,6e4);
 /* ===== CHART ===== */
 const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:8,minBarSpacing:1.2}});
@@ -725,7 +732,7 @@ function conDetect(D,n,g){
   for(let m=p.b+1;ok&&m<q.a;m++)if(D[m].close>hi+tol||D[m].close<lo-tol)ok=false;
   if(ok){out.splice(k-1,2,{a:p.a,b:q.b,hi,lo})}else k++}
  out.forEach(b=>b.act=b.b==n-1);return out}
-let CONON=ls.g('con',0),conK='',conV=[],SESON=ls.g('ses',0);
+let CONON=ls.g('con',0),conK='',conV=[],SESON=ls.g('ses',0),SESP=ls.g('sesp',0);
 function conCalc(){const n=N();if(n<40||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==conK)return conV;conK=k;return conV=conDetect(D,n,iv())}
 function conDraw(){const v=conCalc();if(!v.length)return;ctx.save();ctx.font='600 10px Inter,system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
  v.forEach(b=>{const xa=X(D[b.a].time),xb=X(D[b.b].time),y1=Y(b.hi),y2=Y(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
@@ -819,6 +826,17 @@ function sesPaint(c,v,A,xi,yf,W){if(!v||!v.length)return;c.save();c.font='600 10
 let sesK='',sesV=[];
 function sesCalc(){const n=N();if(!n||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.high+L.low+L.close;if(k==sesK)return sesV;sesK=k;return sesV=sesBuild(D,n,iv())}
 function sesDraw(){sesPaint(ctx,sesCalc(),D,i=>X(D[i].time),Y,W)}
+/* ===== PAIRS FOR THE SESSION YOU ARE IN (the timer button on the watchlist) =====
+   Your own lists from your trading plan. London + New York open together = the overlap list. Outside every session, the next session to open is shown. */
+const SES_PAIRS={'Asia':['USDJPY','AUDJPY','NZDJPY','AUDUSD'],'London':['EURUSD','GBPUSD','EURJPY','GBPJPY'],'New York':['EURUSD','USDJPY','USDCHF','XAUUSD'],'London / New York':['EURUSD','GBPUSD','USDCAD','XAUUSD']};
+function sesPairs(){const t=Math.floor(Date.now()/1e3),on={},day=(tt,q)=>{const x=new Date((tt+sesOff(tt,q.z))*1e3);return[x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate(),x.getUTCDay()]};
+ SES.forEach(q=>{const[y,m,d,wd]=day(t,q);if(wd==0||wd==6)return;if(t>=sesAt(y,m,d,q.a,q.z)&&t<sesAt(y,m,d,q.b,q.z))on[q.n]=1});
+ const k=on['London']&&on['New York']?'London / New York':on['London']?'London':on['New York']?'New York':on['Asia']?'Asia':'';
+ if(k)return{k,p:SES_PAIRS[k]};
+ let best=null;for(let i=0;i<4;i++)SES.forEach(q=>{const[y,m,d,wd]=day(t+i*86400,q);if(wd==0||wd==6)return;const a=sesAt(y,m,d,q.a,q.z);if(a>t&&(!best||a<best.at))best={k:q.n,at:a}});
+ if(!best)best={k:'Asia',at:t};return{k:best.k,at:best.at,next:1,p:SES_PAIRS[best.k]}}
+const wlSyms=()=>{if(!SESP)return S.wl;try{return sesPairs().p.filter(x=>CAT[x]&&(!AV||has(x,AV)))}catch(e){return S.wl}};
+function wlCap(L){const c=$('#wlCap');if(!c)return;let t='';if(SESP)try{const r=sesPairs();t=r.next?'Next: '+r.k+' · opens '+sesHM(r.at)+' (your time)':r.k+' session · '+L.length+' pairs'}catch(e){}c.textContent=t;c.style.display=t?'block':'none'}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
   try{if(SESON&&D.length)sesDraw();if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(CONON&&D.length)conDraw();if(MSON&&D.length)msDraw();if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
@@ -917,17 +935,33 @@ function resolve(c){let ch=0;L_().forEach(d=>{if(d.sl==null)return;const L=d.k==
    toast(`${d.k.toUpperCase()} ${d.st} (${sl?'SL':'TP'} hit)`)}}});if(ch)save()}
 /* ===== UI ===== */
 const Cr=(s)=>s;
-function rWL(){$('#wlist').innerHTML=S.wl.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
- return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span><button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button></div>`}).join('')}
+function rWL(){const ss=SESP,L=wlSyms();wlCap(L);$('#wlist').innerHTML=L.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
+ return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${ss?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button>`}</div>`}).join('')}
 function setSym(s){PV=null;UM=0;S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
 function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));load()}
 $('#tfs').innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');
 $('#tfs').onclick=e=>{const b=e.target.closest('[data-tf]');if(b)setTf(b.dataset.tf)};
+$('#wlSes').classList.toggle('on',!!SESP);
+let sesPk='';const sesKey=()=>{try{const r=sesPairs();return r.k+(r.next?'*':'')}catch(e){return''}};
+$('#wlSes').onclick=()=>{SESP=SESP?0:1;ls.s('sesp',SESP);$('#wlSes').classList.toggle('on',!!SESP);sesPk=SESP?sesKey():'';toast(SESP?'Session pairs on':'Session pairs off');rWL();wlr()};
+setInterval(()=>{if(!SESP)return;const k=sesKey();if(k!==sesPk){sesPk=k;rWL();wlr()}},3e4);
 $('#wlist').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){S.wl=S.wl.filter(s=>s!=r.dataset.rm);save();rWL();return}const w=e.target.closest('[data-s]');if(w)setSym(w.dataset.s)};
-function tab(t){['wl','ch','tr','st'].forEach(x=>document.body.classList.remove('t-'+x));document.body.classList.add('t-'+t);
- $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='tr')rTR()}
+function tab(t){['wl','ch','tr','st','ck'].forEach(x=>document.body.classList.remove('t-'+x));document.body.classList.add('t-'+t);
+ $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='tr')rTR();if(t=='ck')rCK()}
 $$('[data-t]').forEach(b=>b.onclick=()=>tab(b.dataset.t));
-$('#bTr').onclick=()=>tab('tr');$('#bSt').onclick=()=>tab('st');
+$('#bTr').onclick=()=>tab('tr');
+/* ===== TRADING CHECKLIST (your plan, tick each step; it starts fresh every new day, or tap Reset for the next trade) ===== */
+const CK_I=['Pray and commit the day’s trade into God’s hand','Check CPI news for the day','Confirm the market structure from the Daily timeframe','Mark out the last low and high of the Daily timeframe','Bullish = look for buys, bearish = look for sells','Look for a setup in line with the Daily TF, from the 4H to the 15m TF','Mark out the chart pattern or order block origin as FVG','5m / 15m CHoCH confirmation','Record every trade, including the before and after screenshots','Only trade counter-trend on a pullback on the lower timeframe'];
+let CK=ls.g('ck',{d:'',c:[]});
+const ckDay=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function rCK(){if(!CK||CK.d!==ckDay()||!Array.isArray(CK.c)){CK={d:ckDay(),c:[]};ls.s('ck',CK)}
+ const n=CK_I.length,k=CK.c.length;
+ $('#ckb').innerHTML='<div class="ckp"><span>'+k+' / '+n+' done'+(k==n?' ✓':'')+'</span><button class="b" id="ckR">Reset</button></div>'+
+  CK_I.map((t,i)=>{const on=CK.c.includes(i);return '<label class="cki'+(on?' on':'')+'"><input type="checkbox" data-ck="'+i+'"'+(on?' checked':'')+'><span class="n">'+(i+1)+'</span><span class="t">'+t+'</span></label>'}).join('')}
+$('#ckb').onchange=e=>{const i=+e.target.dataset.ck;if(isNaN(i))return;CK.c=CK.c.filter(x=>x!=i);if(e.target.checked)CK.c.push(i);ls.s('ck',CK);rCK()};
+$('#ckb').onclick=e=>{if(e.target.id=='ckR'){CK={d:ckDay(),c:[]};ls.s('ck',CK);rCK()}};
+$('#bCk').onclick=()=>tab('ck');
+$('#bSt').onclick=()=>tab('st');
 $$('[data-tool]').forEach(b=>b.onclick=()=>{tmp=null;setTool(b.dataset.tool)});
 $('#bBos').classList.toggle('on',!!BOSON);
 $('#bCon').classList.toggle('on',!!CONON);
