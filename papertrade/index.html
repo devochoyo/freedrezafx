@@ -1031,6 +1031,23 @@ const HTC={};
 /* Old candles (before the replay starts) use the same depth per timeframe as the real chart:
    1m 5 days, 3m 14, 5m 30, up to 30m 90, hourly/4h 1 year, daily limited by the chart's "months" setting (default 6). */
 const HMON=()=>{try{const m=+window.CLOUD.data.s.months;if(m>0)return m}catch(e){}try{const m=+lsg('s',{}).months;if(m>0)return m}catch(e){}return 6};
+/* Deriv's own daily candles stop about 2 years back. Older daily candles come from Frankfurter's daily reference rates, exactly like the real chart (no true wicks) */
+async function olderD(sym,from,to){
+ const ccy=[...new Set([sym.slice(0,3),sym.slice(3)])],ext=c=>c=='XAU'||c=='BTC';
+ if(!ccy.every(c=>CN[c]||c=='SEK'||ext(c)))return[];       // synthetic indices and other symbols have no reference rates
+ const pv=ccy.some(ext)?'':'providers=ecb&',noWk=sym=='XAUUSD',day=t=>new Date(t*1e3).toISOString().slice(0,10);
+ const q=ccy.filter(c=>c!='USD'),days={},step=4*365*864e2;   // 4-year pieces, each retried
+ for(let a=from;a<to;a+=step){const b=Math.min(to,a+step);let r;
+  for(let n=0;n<3;n++){r=await fetch(`https://api.frankfurter.dev/v2/rates?${pv}base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`);if(r.ok||r.status<500)break;await wait(1500*(n+1))}
+  if(!r.ok)throw{message:'No older history'};
+  (await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
+ const out=[];let prev=null;
+ Object.keys(days).sort().forEach(d=>{const u=days[d],time=Date.parse(d)/1e3,v=u[sym.slice(3)]/u[sym.slice(0,3)];
+  if(!(v>0)||time>=to)return;
+  if(noWk&&[0,6].includes(new Date(time*1e3).getUTCDay()))return;   // gold does not trade at weekends
+  const o=prev==null?v:prev;prev=v;
+  out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
+ return out}
 async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
  const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=g<=300?cap:Math.min(want,cap,45000*g/864e2),min=cut-days*864e2;   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
  let out=[],end=cut-1;
@@ -1038,7 +1055,9 @@ async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|
   let r;try{r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(toC).filter(x=>x.time<cut);
   if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=min)break;end=c[0].time-1}
- const ht=uniq(out);HTC[key]=ht;return{ht,cut}}
+ let ht=uniq(out),whole=true;
+ if(g===86400&&ht.length&&ht[0].time-min>14*864e2){try{const o=await olderD(sym,min,ht[0].time);if(o.length)ht=uniq(o.concat(ht))}catch(e){whole=false;toast('Older daily history is unavailable right now')}}
+ if(whole)HTC[key]=ht;return{ht,cut}}
 /* The real candles of this timeframe for the replayed period. When a candle finishes in the replay it is swapped for the
    real one, so every finished candle is exactly what the real chart shows (even if a 1-minute candle was missing). */
 let NAT={};
@@ -1310,7 +1329,7 @@ $('#clk').onclick=sop;$('#x2').onclick=scl;$('#mask2').onclick=e=>{if(e.target.i
   try{await online(8e3);if(my!=tok)return;const g=gr();
    const [h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
    HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch();
-   if(D.length){ts.setVisibleLogicalRange({from:0,to:D.length+30});toast('Data window: '+label+' · '+D.length.toLocaleString()+' candles from '+new Date(D[0].time*1e3).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+note)}}
+   if(D.length){ts.setVisibleLogicalRange({from:0,to:D.length+30});toast('Data window: '+label+' · '+D.length.toLocaleString()+' candles from '+new Date(D[0].time*1e3).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+note+(D[0].time-(CUT-Math.min(m*30.5,3700,45000*gr()/864e2)*864e2)>30*864e2?' · the data feed has nothing older for '+S.tf:''))}}
   catch(e){if(my==tok){ready_=1;setLd('');toast('Couldn’t reload history')}}
   finally{clearTimeout(lt)}}})();
 $('#sgo').onclick=async()=>{const v=$('#sdt').value;if(!v)return;const t=Date.parse(v+':00Z')/1e3;if(!(t>0)||t>Date.now()/1e3-864e2){toast('Pick a date at least a day in the past');return}
