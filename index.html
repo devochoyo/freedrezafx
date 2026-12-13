@@ -193,6 +193,7 @@ body.light .mph{background:rgba(240,243,250,.9)}
 .mph select{-webkit-appearance:none;appearance:none;border:0;background:transparent;padding:0 2px;font-weight:700;font-size:11px;max-width:none;field-sizing:content}#mbar .mt,#mbar #mCnt,#mbar .lx{display:none}
 .mpp{margin-left:0;font-size:11px}.mpn .mph .b{display:none;height:22px;min-width:22px}.mpn.act .mph .b{display:inline-flex}}
 /* touch screens: a strip over the price column that stretches / squeezes the candles when dragged (the page does not scroll while you drag it) */
+.mpc.zm{touch-action:none}
 .mpz{display:none;position:absolute;right:0;top:0;bottom:0;width:62px;z-index:7;touch-action:none}
 @media(pointer:coarse){.mpz{display:block}}
 /* fullscreen: keep the multi-layout bar clear of the floating buttons */
@@ -1136,8 +1137,8 @@ function mTheme(p){const L=document.body.classList.contains('light'),g=L?'#e8ebf
  p.ch.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}})}
 function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
  el.innerHTML='<div class="mph"><select class="mps" aria-label="Pair"></select><select class="mpt" aria-label="Timeframe"></select><span class="mpp"></span><button class="b mpr" aria-label="Fit chart" title="Fit chart"><i class="ph ph-arrows-in-line-vertical"></i></button><button class="b mpx" aria-label="Remove screen"><i class="ph ph-x"></i></button></div><div class="mpc"><div class="mpz" aria-hidden="true" title="Drag up or down to stretch or squeeze the candles · double-tap to reset"></div></div><div class="mrs" role="separator" aria-label="Drag to change the height" title="Drag to change the height · double-tap to reset"></div><div class="mpl"></div>';
- const p={sym:cfg.s,tf:cfg.t,el,raw:[],D:[],tok:0,loading:0,lastLive:0,busy:0,pollAt:0,ps:1};
- p.aip=o=>{const r=o();if(!r||!r.priceRange||p.ps==1)return r;const a=r.priceRange.minValue,b=r.priceRange.maxValue,m=(a+b)/2,h=(b-a)/2*p.ps;return{priceRange:{minValue:m-h,maxValue:m+h},margins:r.margins}};
+ const p={sym:cfg.s,tf:cfg.t,el,raw:[],D:[],tok:0,loading:0,lastLive:0,busy:0,pollAt:0,ps:1,po:0};
+ p.aip=o=>{const r=o();if(!r||!r.priceRange||(p.ps==1&&!p.po))return r;const a=r.priceRange.minValue,b=r.priceRange.maxValue,h=(b-a)/2*p.ps,m=(a+b)/2+p.po*h*2;return{priceRange:{minValue:m-h,maxValue:m+h},margins:r.margins}};
  {const rs=el.querySelector('.mrs'),rh=()=>MUL.rhAll[MUL.c]||(MUL.rhAll[MUL.c]=[]),row=()=>Math.floor(MUL.P.indexOf(p)/MUL.c);
   rs.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const r=row(),y0=e.clientY,h0=el.offsetHeight;try{rs.setPointerCapture(e.pointerId)}catch(x){}
    rs.classList.add('on');document.body.classList.add('mrz');
@@ -1156,9 +1157,13 @@ function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
   handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});                                    // on a phone an up-down swipe scrolls the page, left-right moves the chart
  p.ser=p.ch.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false,autoscaleInfoProvider:p.aip});
  {const z=el.querySelector('.mpz');let y0=0,s0=1,id=-1,lt=0;   // touch screens: drag the price column up or down to stretch or squeeze the candles; double-tap it to reset
-  z.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();id=e.pointerId;y0=e.clientY;try{z.setPointerCapture(id)}catch(x){}const t=Date.now();if(t-lt<350){p.ps=1;mScale(p)}s0=p.ps;lt=t});
+  z.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();id=e.pointerId;y0=e.clientY;try{z.setPointerCapture(id)}catch(x){}const t=Date.now();if(t-lt<350){p.ps=1;p.po=0;mScale(p)}s0=p.ps;lt=t});
   z.addEventListener('pointermove',e=>{if(e.pointerId!=id)return;p.ps=Math.max(.12,Math.min(10,s0*Math.exp((e.clientY-y0)*.009)));mScale(p)});
   const end=e=>{if(e.pointerId==id)id=-1};z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end)}
+ {const bx=el.querySelector('.mpc');let ty=null;   // free chart movement: once stretched (or sideways), a one-finger drag also moves the chart up and down
+  bx.addEventListener('touchstart',e=>{ty=e.touches.length==1&&!e.target.closest('.mpz')?e.touches[0].clientY:null},{passive:true,capture:true});
+  bx.addEventListener('touchmove',e=>{if(ty==null)return;if(e.touches.length!=1){ty=null;return}const y=e.touches[0].clientY,dy=y-ty;ty=y;if(!(pL.matches||p.ps!=1||p.po))return;p.po=Math.max(-4,Math.min(4,p.po+dy/Math.max(80,bx.clientHeight)));mScale(p)},{passive:true,capture:true});
+  bx.addEventListener('touchend',()=>{ty=null},{passive:true});bx.addEventListener('touchcancel',()=>{ty=null},{passive:true})}
  mTheme(p);mFmt(p);
  p.ser.attachPrimitive({attached:q=>{p.rq=q.requestUpdate},detached:()=>{p.rq=null},updateAllViews(){},
   paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{try{mDrawings(p,sc.context,sc.mediaSize.width,sc.mediaSize.height)}catch(e){}})}})}]});
@@ -1206,9 +1211,9 @@ function mDrawings(p,c,W,H){
    else{c.fillRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);c.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);if(d.text){c.fillStyle=col;c.fillText(d.text,Math.min(A[0],B[0])+6,Math.min(A[1],B[1])+14)}}}
  }catch(e){}});
  c.restore()}
-function mScale(p){try{p.ch.priceScale('right').applyOptions({autoScale:true});p.ser.applyOptions({autoscaleInfoProvider:p.aip});p.ch.timeScale().applyOptions({})}catch(e){}}
+function mScale(p){try{p.el.querySelector('.mpc').classList.toggle('zm',pL.matches||p.ps!=1||!!p.po);p.ch.priceScale('right').applyOptions({autoScale:true});p.ser.applyOptions({autoscaleInfoProvider:p.aip});p.ch.timeScale().applyOptions({})}catch(e){}}
 function mFmt(p){const d=PR(p.sym);p.ser.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}})}
-function mFit(p){try{p.ps=1;p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length,w=p.el.querySelector('.mpc').clientWidth||320,bars=Math.max(30,Math.min(160,Math.round((w-64)/6)));p.fw=w;p.ch.timeScale().setVisibleLogicalRange({from:n-bars,to:n+6})}catch(e){}}
+function mFit(p){try{p.ps=1;p.po=0;p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length,w=p.el.querySelector('.mpc').clientWidth||320,bars=Math.max(30,Math.min(160,Math.round((w-64)/6)));p.fw=w;p.ch.timeScale().setVisibleLogicalRange({from:n-bars,to:n+6})}catch(e){}}
 function mMsg(p,t){p.el.querySelector('.mpl').textContent=t||'';p.el.querySelector('.mpl').style.display=t?'flex':'none'}
 function mPrice(p){const n=p.D.length;if(!n)return;const c=p.D[n-1],pc=p.D[n-2],ch=pc?c.close-pc.close:c.close-c.open,up=ch>=0,f=PR(p.sym),e=p.el.querySelector('.mpp');
  e.className='mpp '+(up?'up':'dn');e.innerHTML=c.close.toFixed(f)+' <small>'+(up?'+':'')+(ch/(pc?pc.close:c.open)*100).toFixed(2)+'%</small>'}
@@ -1253,7 +1258,7 @@ function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n
  const rh=land?[]:(MUL.rhAll[c]||[]);
  g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=Array.from({length:rows},(_,r)=>rh[r]?rh[r]+'px':(land?'minmax(0,1fr)':`minmax(${min}px,1fr)`)).join(' ');
  $$('#mbar [data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c==MUL.cols));$('#mAdd').style.display=n>=4?'none':'';$('#mCnt').textContent=n+(n==1?' screen':' screens');
- MUL.P.forEach((p,i)=>{p.el.querySelector('.mpx').style.display=n<=1?'none':'';
+ MUL.P.forEach((p,i)=>{p.el.querySelector('.mpx').style.display=n<=1?'none':'';p.el.querySelector('.mpc').classList.toggle('zm',land||p.ps!=1||!!p.po);
   try{p.ch.applyOptions({layout:{fontSize:land?10:12},timeScale:{visible:!land||i+c>=n}});p.ch.priceScale('right').applyOptions({scaleMargins:land?{top:.17,bottom:.06}:{top:.1,bottom:.08}})}catch(e){}})}
 function mAdd(){if(MUL.P.length>=4)return;const used=MUL.P.map(p=>p.sym),sym=mSyms().find(s=>!used.includes(s))||'EURUSD',p=mPanel({s:sym,t:'15m'});
  MUL.P.push(p);$('#mgrid').appendChild(p.el);mLayout();mSave();mLoad(p)}
@@ -1268,7 +1273,7 @@ const mToggle=()=>MUL.on?mClose():mOpen();
 $('#bMul').onclick=mToggle;$('#mbG').onclick=mToggle;$('#mClose').onclick=mClose;$('#mAdd').onclick=mAdd;
 $$('#mbar [data-c]').forEach(b=>b.onclick=()=>{MUL.cols=+b.dataset.c;mSave();mLayout()});
 new MutationObserver(()=>MUL.P.forEach(mTheme)).observe(document.body,{attributes:true,attributeFilter:['class']});
-addEventListener('resize',()=>{if(MUL.on)mLayout()});pL.onchange=()=>{if(MUL.on)setTimeout(mLayout,60)};
+addEventListener('resize',()=>{if(MUL.on)mLayout()});pL.onchange=()=>{if(MUL.on)setTimeout(()=>{mLayout();MUL.P.forEach(mScale)},60)};
 setInterval(()=>{if(!MUL.on)return;MUL.P.forEach(p=>{const k=JSON.stringify([DR[p.sym]||[],S.hide,document.body.classList.contains('light'),SESON,p.D.length,p.tf,p.sym]);if(k!==p.dk){p.dk=k;if(p.rq)p.rq()}})},400);
 conn();
 };
