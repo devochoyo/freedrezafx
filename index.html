@@ -179,8 +179,17 @@ body.fs #fsf{right:60px}body.fs #hdr{top:8px;max-width:calc(100% - 340px)}body.f
 .mpp{margin-left:auto;font-weight:700;white-space:nowrap}.mpp small{font-weight:500;opacity:.85}.mpp.up{color:var(--up)}.mpp.dn{color:var(--dn)}
 .mph .b{padding:2px 5px;min-width:26px;height:26px}
 .mpc{position:relative;flex:1;min-height:0}
+.mrs{flex:none;height:16px;position:relative;cursor:ns-resize;touch-action:none;background:var(--pn);border-top:1px solid var(--bd)}
+.mrs:after{content:"";position:absolute;left:50%;top:6px;width:44px;height:4px;margin-left:-22px;border-radius:3px;background:var(--bd);transition:background .15s}.mrs:hover:after,.mrs.on:after{background:var(--ac)}
+body.mrz{cursor:ns-resize;-webkit-user-select:none;user-select:none}
 .mpl{display:none;position:absolute;inset:34px 0 0 0;align-items:center;justify-content:center;color:var(--mu);font-size:13px;pointer-events:none;text-align:center;padding:0 12px}
 @media(max-width:767px){#mbar .mt,#mbar .lx,#mCnt{display:none}#mbar{gap:6px;overflow:visible}#mbar .mgl{margin-left:auto}.mph select{max-width:90px}}
+/* phones: the layout arranges itself (portrait: one column, landscape: fits the screen), so the per-row buttons are hidden */
+@media(max-width:767px),(orientation:landscape) and (max-height:520px){#mbar .mgl{display:none}#mbar #mAdd{margin-left:auto}}
+@media(orientation:landscape) and (max-height:520px){#mbar{padding:3px 8px}.mrs{height:14px}.mrs:after{top:5px}.mph{padding:2px 6px}.mph .b{height:24px}.mph select{padding:1px 3px}}
+/* fullscreen: keep the multi-layout bar clear of the floating buttons */
+@media(max-width:767px) and (orientation:portrait){body.fs.mulon #mul{top:50px}}
+@media(orientation:landscape) and (max-height:520px){body.fs.mulon #mbar{padding-right:340px}}
 </style></head>
 <body class="t-ch">
 <div id="app">
@@ -1097,11 +1106,12 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sheet,#mbS,#m
 mq.onchange=()=>{shX();document.body.classList.remove('tools');$('#mbD').classList.remove('on');setTool(null);tab('ch')};
 /* ===== MULTI-LAYOUT: watch up to 4 pairs at once, each with its own pair and timeframe ===== */
 const MTF=['1m','5m','15m','30m','1h','4h','1D','1W'];
-const MUL={on:0,P:[],cols:2,subAt:0,st:0};
+const MUL={on:0,P:[],cols:2,subAt:0,st:0,c:1,rhAll:ls.g('mulh',{})};
+const pL=matchMedia('(orientation:landscape) and (max-height:520px)');   // phone held sideways
 const mSyms=()=>Object.keys(CAT).filter(k=>!CAT[k].idx&&has(k,AV));
 function mAgg(a,tf){const o=[];a.forEach(c=>{const d=new Date(c.time*1e3),w=tf=='1W'?c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2:c.time,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push(Object.assign({},c,{time:w}))});return o}
-const mCols=()=>{const n=MUL.P.length;let c=MUL.cols;if(isMob()&&c>2)c=2;return Math.max(1,c==4?n:Math.min(c,n))};
+const mCols=()=>{const n=MUL.P.length;if(pL.matches)return n<=1?1:2;if(isMob())return 1;const c=MUL.cols;return Math.max(1,c==4?n:Math.min(c,n))};   // phone: sideways fits 2 across, upright is one per column
 function mSave(){ls.s('mul',{c:MUL.cols,p:MUL.P.map(p=>({s:p.sym,t:p.tf}))})}
 function mDefaults(){MUL.cols=isMob()?1:2;const saved=ls.g('mul',null);if(saved&&Array.isArray(saved.p)&&saved.p.length){if([1,2,4].includes(saved.c)&&!(isMob()&&saved.c>2))MUL.cols=saved.c;
   const ok2=saved.p.filter(x=>CAT[x.s]&&!CAT[x.s].idx&&MTF.includes(x.t)).slice(0,4);if(ok2.length)return ok2}
@@ -1110,8 +1120,15 @@ function mDefaults(){MUL.cols=isMob()?1:2;const saved=ls.g('mul',null);if(saved&
 function mTheme(p){const L=document.body.classList.contains('light'),g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';
  p.ch.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}})}
 function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
- el.innerHTML='<div class="mph"><select class="mps" aria-label="Pair"></select><select class="mpt" aria-label="Timeframe"></select><span class="mpp"></span><button class="b mpr" aria-label="Fit chart" title="Fit chart"><i class="ph ph-arrows-in-line-vertical"></i></button><button class="b mpx" aria-label="Remove screen"><i class="ph ph-x"></i></button></div><div class="mpc"></div><div class="mpl"></div>';
+ el.innerHTML='<div class="mph"><select class="mps" aria-label="Pair"></select><select class="mpt" aria-label="Timeframe"></select><span class="mpp"></span><button class="b mpr" aria-label="Fit chart" title="Fit chart"><i class="ph ph-arrows-in-line-vertical"></i></button><button class="b mpx" aria-label="Remove screen"><i class="ph ph-x"></i></button></div><div class="mpc"></div><div class="mrs" role="separator" aria-label="Drag to change the height" title="Drag to change the height · double-tap to reset"></div><div class="mpl"></div>';
  const p={sym:cfg.s,tf:cfg.t,el,raw:[],D:[],tok:0,loading:0,lastLive:0,busy:0,pollAt:0};
+ {const rs=el.querySelector('.mrs'),rh=()=>MUL.rhAll[MUL.c]||(MUL.rhAll[MUL.c]=[]),row=()=>Math.floor(MUL.P.indexOf(p)/MUL.c);
+  rs.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const r=row(),y0=e.clientY,h0=el.offsetHeight;try{rs.setPointerCapture(e.pointerId)}catch(x){}
+   rs.classList.add('on');document.body.classList.add('mrz');
+   const mv=ev=>{rh()[r]=Math.max(110,Math.min(1400,Math.round(h0+ev.clientY-y0)));mLayout()};
+   const up=()=>{rs.removeEventListener('pointermove',mv);rs.removeEventListener('pointerup',up);rs.removeEventListener('pointercancel',up);rs.classList.remove('on');document.body.classList.remove('mrz');ls.s('mulh',MUL.rhAll)};
+   rs.addEventListener('pointermove',mv);rs.addEventListener('pointerup',up);rs.addEventListener('pointercancel',up)});
+  rs.addEventListener('dblclick',()=>{const r=row();delete rh()[r];ls.s('mulh',MUL.rhAll);mLayout()})}
  const sel=el.querySelector('.mps');sel.innerHTML=mSyms().concat(mSyms().includes(p.sym)?[]:[p.sym]).map(s=>`<option value="${s}">${s}</option>`).join('');sel.value=p.sym;
  const tsel=el.querySelector('.mpt');tsel.innerHTML=MTF.map(t=>`<option>${t}</option>`).join('');tsel.value=p.tf;
  const box=el.querySelector('.mpc');
@@ -1208,24 +1225,25 @@ setInterval(()=>{if(!MUL.on||document.hidden||!ok)return;const now=Date.now();le
  MUL.P.forEach(p=>{if(p.loading||!p.raw.length)return;const q=now-p.lastLive;if(q>8e3)quiet++;
   if(q>5e3&&now>=p.pollAt&&!p.busy){p.pollAt=now+(q>6e4?2e4:5e3);mSync(p)}});
  if(quiet&&now-MUL.subAt>3e4)mSubs()},2e3);
-function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n/c),mob=isMob(),min=mob?(c==1?330:250):(c==1?300:240);
- g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=`repeat(${rows},minmax(${min}px,1fr))`;
+function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n/c),mob=isMob(),land=pL.matches,min=land?110:mob?330:(c==1?300:240);MUL.c=c;
+ const rh=MUL.rhAll[c]||[];
+ g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=Array.from({length:rows},(_,r)=>rh[r]?rh[r]+'px':`minmax(${min}px,1fr)`).join(' ');
  $$('#mbar [data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c==MUL.cols));$('#mAdd').style.display=n>=4?'none':'';$('#mCnt').textContent=n+(n==1?' screen':' screens');
  MUL.P.forEach(p=>p.el.querySelector('.mpx').style.display=n<=1?'none':'')}
 function mAdd(){if(MUL.P.length>=4)return;const used=MUL.P.map(p=>p.sym),sym=mSyms().find(s=>!used.includes(s))||'EURUSD',p=mPanel({s:sym,t:'15m'});
  MUL.P.push(p);$('#mgrid').appendChild(p.el);mLayout();mSave();mLoad(p)}
 function mRemove(p){if(MUL.P.length<=1)return;p.tok++;MUL.P=MUL.P.filter(x=>x!==p);try{p.ch.remove()}catch(e){}p.el.remove();mLayout();mSave();mSubsSoon()}
-function mOpen(){if(MUL.on)return;if(isMob())tab('ch');MUL.on=1;$('#mul').style.display='flex';$('#bMul').classList.add('on');$('#mbG').classList.add('on');
+function mOpen(){if(MUL.on)return;if(isMob())tab('ch');MUL.on=1;document.body.classList.add('mulon');$('#mul').style.display='flex';$('#bMul').classList.add('on');$('#mbG').classList.add('on');
  const g=$('#mgrid');g.innerHTML='';MUL.P=mDefaults().map(mPanel);MUL.P.forEach(p=>g.appendChild(p.el));mLayout();
  MUL.P.forEach((p,i)=>setTimeout(()=>{if(MUL.on)mLoad(p)},i*120))}
-function mClose(){if(!MUL.on)return;MUL.on=0;clearTimeout(MUL.st);MUL.P.forEach(p=>{p.tok++;try{p.ch.remove()}catch(e){}});MUL.P=[];$('#mgrid').innerHTML='';
+function mClose(){if(!MUL.on)return;MUL.on=0;document.body.classList.remove('mulon');clearTimeout(MUL.st);MUL.P.forEach(p=>{p.tok++;try{p.ch.remove()}catch(e){}});MUL.P=[];$('#mgrid').innerHTML='';
  $('#mul').style.display='none';$('#bMul').classList.remove('on');$('#mbG').classList.remove('on');
  if(ok){subLive(tok);syncTail()}}   // give the main chart its live stream back and catch it up
 const mToggle=()=>MUL.on?mClose():mOpen();
 $('#bMul').onclick=mToggle;$('#mbG').onclick=mToggle;$('#mClose').onclick=mClose;$('#mAdd').onclick=mAdd;
 $$('#mbar [data-c]').forEach(b=>b.onclick=()=>{MUL.cols=+b.dataset.c;mSave();mLayout()});
 new MutationObserver(()=>MUL.P.forEach(mTheme)).observe(document.body,{attributes:true,attributeFilter:['class']});
-addEventListener('resize',()=>{if(MUL.on)mLayout()});
+addEventListener('resize',()=>{if(MUL.on)mLayout()});pL.onchange=()=>{if(MUL.on)setTimeout(mLayout,60)};
 setInterval(()=>{if(!MUL.on)return;MUL.P.forEach(p=>{const k=JSON.stringify([DR[p.sym]||[],S.hide,document.body.classList.contains('light'),SESON,p.D.length,p.tf,p.sym]);if(k!==p.dk){p.dk=k;if(p.rq)p.rq()}})},400);
 conn();
 };
