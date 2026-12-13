@@ -193,7 +193,13 @@ body.light .mph{background:rgba(240,243,250,.9)}
 .mph select{-webkit-appearance:none;appearance:none;border:0;background:transparent;padding:0 2px;font-weight:700;font-size:11px;max-width:none;field-sizing:content}#mbar .mt,#mbar #mCnt,#mbar .lx{display:none}
 .mpp{margin-left:0;font-size:11px}.mpn .mph .b{display:none;height:22px;min-width:22px}.mpn.act .mph .b{display:inline-flex}}
 /* touch screens: a strip over the price column that stretches / squeezes the candles when dragged (the page does not scroll while you drag it) */
-.mpc.zm{touch-action:none}.mpc.mv{outline:2px solid var(--ac);outline-offset:-2px}
+.mpc.zm{touch-action:none}
+.mpd{display:none;position:absolute;left:4px;bottom:4px;z-index:8;gap:2px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media(pointer:coarse){.mpd{display:flex}}
+.mpd button{width:26px;height:22px;display:grid;place-items:center;border-radius:5px;background:rgba(28,32,48,.7);border:1px solid var(--bd);color:var(--tx);opacity:.65;touch-action:none;-webkit-tap-highlight-color:transparent}
+.mpd button:active{background:var(--ac);color:#fff;opacity:1}
+body.light .mpd button{background:rgba(240,243,250,.8)}
+@media(orientation:landscape) and (max-height:520px){.mpd button{width:24px;height:19px}}
 .mpz{display:none;position:absolute;right:0;top:0;bottom:0;width:62px;z-index:7;touch-action:none}
 @media(pointer:coarse){.mpz{display:block}}
 /* fullscreen: keep the multi-layout bar clear of the floating buttons */
@@ -1163,12 +1169,20 @@ function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
  {const bx=el.querySelector('.mpc');let ty=null,tx0=0,ty0=0,tm=0,hold=0;   // free chart movement: press and hold the chart, then drag (a quick swipe still scrolls the page)
   const stop=()=>{clearTimeout(tm);tm=0;hold=0;ty=null;bx.classList.remove('mv')};
   bx.addEventListener('touchstart',e=>{stop();if(e.touches.length!=1||e.target.closest('.mpz'))return;const t=e.touches[0];ty=ty0=t.clientY;tx0=t.clientX;
-   if(pL.matches){hold=1;return}   // sideways phone: nothing to scroll, so the chart follows the finger straight away
-   tm=setTimeout(()=>{hold=1;bx.classList.add('mv');try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}},380)},{passive:true,capture:true});
+   if(pL.matches)hold=1},{passive:true,capture:true});   // sideways phone: nothing to scroll, so the chart follows the finger straight away (upright: use the arrow pad)
   bx.addEventListener('touchmove',e=>{if(e.touches.length!=1){stop();return}const t=e.touches[0];
    if(!hold){if(Math.hypot(t.clientX-tx0,t.clientY-ty0)>10){clearTimeout(tm);tm=0}return}   // moved before the hold: it is a normal scroll
    if(e.cancelable)e.preventDefault();const dy=t.clientY-ty;ty=t.clientY;p.po=Math.max(-4,Math.min(4,p.po+dy/Math.max(80,bx.clientHeight)));mScale(p)},{passive:false,capture:true});
   bx.addEventListener('touchend',stop,{passive:true});bx.addEventListener('touchcancel',stop,{passive:true})}
+ {const pad=document.createElement('div');pad.className='mpd';   // arrow pad: tap = one step, hold = keeps moving until you lift your finger
+  const A={U:'6,1 11,9 1,9',D:'1,2 11,2 6,10',L:'9,1 9,11 1,6',R:'1,1 1,11 9,6'};
+  pad.innerHTML=['L','U','D','R'].map(d=>`<button type="button" data-d="${d}" aria-label="Move chart ${({L:'left',U:'up',D:'down',R:'right'})[d]}"><svg width="12" height="12" viewBox="0 0 12 12"><polygon points="${A[d]}" fill="currentColor"/></svg></button>`).join('');
+  el.querySelector('.mpc').appendChild(pad);
+  pad.addEventListener('contextmenu',e=>e.preventDefault());
+  pad.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();e.stopPropagation();const d=b.dataset.d;try{b.setPointerCapture(e.pointerId)}catch(x){}
+   mMove(p,d,1);let iv=0;const t=setTimeout(()=>{iv=setInterval(()=>mMove(p,d,.3),45)},300);
+   const end=()=>{clearTimeout(t);clearInterval(iv);['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.removeEventListener(n,end))};
+   ['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,end))})}
  mTheme(p);mFmt(p);
  p.ser.attachPrimitive({attached:q=>{p.rq=q.requestUpdate},detached:()=>{p.rq=null},updateAllViews(){},
   paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{try{mDrawings(p,sc.context,sc.mediaSize.width,sc.mediaSize.height)}catch(e){}})}})}]});
@@ -1216,6 +1230,8 @@ function mDrawings(p,c,W,H){
    else{c.fillRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);c.strokeRect(A[0],A[1],B[0]-A[0],B[1]-A[1]);if(d.text){c.fillStyle=col;c.fillText(d.text,Math.min(A[0],B[0])+6,Math.min(A[1],B[1])+14)}}}
  }catch(e){}});
  c.restore()}
+function mMove(p,d,k){try{p.touched=1;if(d=='U'||d=='D'){p.po=Math.max(-4,Math.min(4,p.po+(d=='U'?-1:1)*.07*k));mScale(p)}
+ else{const ts=p.ch.timeScale(),r=ts.getVisibleLogicalRange();if(!r)return;const sh=Math.max(.5,(r.to-r.from)*.08*k)*(d=='L'?1:-1);ts.setVisibleLogicalRange({from:r.from+sh,to:r.to+sh})}}catch(e){}}
 function mScale(p){try{p.el.querySelector('.mpc').classList.toggle('zm',pL.matches);p.ch.priceScale('right').applyOptions({autoScale:true});p.ser.applyOptions({autoscaleInfoProvider:p.aip});p.ch.timeScale().applyOptions({})}catch(e){}}
 function mFmt(p){const d=PR(p.sym);p.ser.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}})}
 function mFit(p){try{p.ps=1;p.po=0;p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length,w=p.el.querySelector('.mpc').clientWidth||320,bars=Math.max(30,Math.min(160,Math.round((w-64)/6)));p.fw=w;p.ch.timeScale().setVisibleLogicalRange({from:n-bars,to:n+6})}catch(e){}}
@@ -1263,7 +1279,7 @@ function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n
  const rh=land?[]:(MUL.rhAll[c]||[]);
  g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=Array.from({length:rows},(_,r)=>rh[r]?rh[r]+'px':(land?'minmax(0,1fr)':`minmax(${min}px,1fr)`)).join(' ');
  $$('#mbar [data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c==MUL.cols));$('#mAdd').style.display=n>=4?'none':'';$('#mCnt').textContent=n+(n==1?' screen':' screens');
- MUL.P.forEach((p,i)=>{p.el.querySelector('.mpx').style.display=n<=1?'none':'';p.el.querySelector('.mpc').classList.toggle('zm',land);
+ MUL.P.forEach((p,i)=>{p.el.querySelector('.mpx').style.display=n<=1?'none':'';p.el.querySelector('.mpc').classList.toggle('zm',land);{const tv=!land||i+c>=n,pd=p.el.querySelector('.mpd');if(pd)pd.style.bottom=(tv?(land?26:30):4)+'px'}
   try{p.ch.applyOptions({layout:{fontSize:land?10:12},timeScale:{visible:!land||i+c>=n}});p.ch.priceScale('right').applyOptions({scaleMargins:land?{top:.17,bottom:.06}:{top:.1,bottom:.08}})}catch(e){}})}
 function mAdd(){if(MUL.P.length>=4)return;const used=MUL.P.map(p=>p.sym),sym=mSyms().find(s=>!used.includes(s))||'EURUSD',p=mPanel({s:sym,t:'15m'});
  MUL.P.push(p);$('#mgrid').appendChild(p.el);mLayout();mSave();mLoad(p)}
