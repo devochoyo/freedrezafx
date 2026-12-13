@@ -21,11 +21,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac)}
 input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
 .up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
-#app{display:grid;width:100%;min-width:0;height:100dvh;overflow:hidden;grid-template-columns:48px minmax(0,1fr) 260px;grid-template-rows:44px minmax(0,1fr) 30px}
-#top{grid-column:1/4;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--bd);overflow-x:auto;white-space:nowrap}#top>*{flex-shrink:0}#top .sp{flex:1 0 12px}
+#app{display:grid;width:100%;min-width:0;height:100dvh;overflow:hidden;grid-template-columns:48px minmax(0,1fr) 260px;grid-template-rows:46px minmax(0,1fr) 30px}
+#top{grid-column:1/4;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--bd);background:var(--pn);overflow-x:auto;white-space:nowrap;scrollbar-width:none}#top::-webkit-scrollbar{display:none}#top>*{flex-shrink:0}#top .sp{flex:1 0 12px}
 .b{min-width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;padding:0 8px;font-size:14px}
 .b:hover{background:var(--pn)}.b.on{background:var(--ac);color:#fff}.b i{font-size:20px}
-#bPt{background:var(--ac);color:#fff;font-weight:600;margin-left:4px}#bPt:hover{background:#0ea371}#sb{font-weight:700;font-size:15px}#tfs .b{font-weight:600}
+#bPt{background:var(--ac);color:#fff;font-weight:600;height:34px;padding:0 14px;margin-left:6px;border-radius:8px}#bPt:hover{background:#0ea371}#bPt i{font-size:20px}
+#sb{font-weight:700;font-size:15px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:0 12px}#sb:hover{background:var(--bg);border-color:var(--ac)}
+#tfs{display:inline-flex;gap:2px}#tfs .b{font-weight:600;min-width:38px;color:var(--mu)}#tfs .b:hover{color:var(--tx)}#tfs .b.on{color:#fff}
+#top .grp{display:inline-flex;align-items:center;gap:2px}
+@media(min-width:768px) and (max-width:1180px){#top .logo,#bRp>span{display:none}}
 .sp{flex:1}.sep{width:1px;height:20px;background:var(--bd);margin:0 6px;flex:none}
 .logo{font-weight:700;font-size:15px;margin-right:6px}.logo span,#wm span{color:var(--ac)}
 #dot{width:9px;height:9px;border-radius:50%;background:#f59e0b;flex:none;margin:0 6px}
@@ -88,8 +92,8 @@ body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 #wl,.pane{position:fixed;inset:0 0 calc(56px + env(safe-area-inset-bottom)) 0;z-index:20;transform:none;width:auto;max-height:none;border-radius:0;border:0;background:var(--bg)}
 #wl{display:none}body.t-wl #wl{display:block}
 #top{display:none}#left{display:none}body.tools #left{display:flex}
-#mb{display:flex;order:3;flex:none;align-items:center;gap:6px;height:46px;padding:0 10px;border-top:1px solid var(--bd)}
-#mbS{font-weight:700;font-size:15px;margin-right:auto}#mb .b i{font-size:22px}#mb .b.on{background:var(--ac)}
+#mb{display:flex;order:3;flex:none;align-items:center;gap:6px;height:46px;padding:0 10px;border-top:1px solid var(--bd);background:var(--pn)}
+#mbS{font-weight:700;font-size:15px;margin-right:auto;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:0 12px}#mb .b i{font-size:22px}#mb .b.on{background:var(--ac)}
 .cl{display:none}#rp{right:auto;left:8px;top:30px}#wm{bottom:30px}
 .row{grid-template-columns:80px 1fr 24px}.row span:nth-child(3),.row span:nth-child(4){display:none}
 }
@@ -165,17 +169,18 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
   <span class="logo dsk">Dreza<span>Fx</span></span>
   <button class="b" id="sb" aria-label="Search symbol"><i class="ph ph-magnifying-glass"></i><span>EURUSD</span><i class="ph ph-plus"></i></button>
   <span class="sep"></span><span id="tfs"></span><span class="sep"></span>
-  <button class="b" id="bRp" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i><span class="dsk">Bar Replay</span></button>
+  <span class="grp"><button class="b" id="bRp" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i><span class="dsk">Bar Replay</span></button>
   <button class="b" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
-  <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button>
-  <button class="b" id="bPt" aria-label="Paper Trade"><i class="ph ph-flask"></i><span>Paper Trade</span></button>
+  <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button></span>
   <span class="sp"></span><span id="dot" title="Connection"></span>
-  <button class="b dsk" id="bCk" aria-label="Trading checklist" title="Trading checklist"><i class="ph ph-list-checks"></i></button>
-  <button class="b dsk" id="bTr" aria-label="Trade log"><i class="ph ph-notebook"></i></button>
-  <button class="b dsk" id="bSt" aria-label="Settings"><i class="ph ph-gear"></i></button>
-  <button class="b dsk" id="bCam" aria-label="Screenshot"><i class="ph ph-camera"></i></button>
-  <button class="b" id="bTh" aria-label="Toggle theme"><i class="ph ph-moon"></i></button>
-  <button class="b" id="bFs" aria-label="Fullscreen"><i class="ph ph-corners-out"></i></button>
+  <span class="grp"><button class="b dsk" id="bCk" aria-label="Trading checklist" title="Trading checklist"><i class="ph ph-list-checks"></i></button>
+  <button class="b dsk" id="bTr" aria-label="Trade log" title="Trade log"><i class="ph ph-notebook"></i></button>
+  <button class="b dsk" id="bSt" aria-label="Settings" title="Settings"><i class="ph ph-gear"></i></button>
+  <button class="b dsk" id="bCam" aria-label="Screenshot" title="Screenshot"><i class="ph ph-camera"></i></button></span>
+  <span class="sep"></span>
+  <span class="grp"><button class="b" id="bTh" aria-label="Toggle theme" title="Theme"><i class="ph ph-moon"></i></button>
+  <button class="b" id="bFs" aria-label="Fullscreen" title="Fullscreen"><i class="ph ph-corners-out"></i></button></span>
+  <button class="b" id="bPt" aria-label="Paper Trade"><i class="ph ph-flask"></i><span>Paper Trade</span></button>
  </header>
  <nav id="left" aria-label="Drawing tools">
   <button class="b" data-tool="" aria-label="Cursor"><i class="ph ph-cursor"></i></button>

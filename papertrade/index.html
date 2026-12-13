@@ -177,6 +177,8 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .tile.sell{background:var(--dn)}.tile.buy{background:var(--up)}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:3px}.seg button{padding:7px;border-radius:6px;color:var(--mu);font-weight:600}.seg .on{background:var(--pn);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 #side label{font-size:12.5px;color:var(--mu)}
+#side{overflow:hidden}#side>#pwl{flex:1 1 0;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px}#side>.ph-h{margin-bottom:0}#side>.card{margin-top:auto}#side>.card div:nth-child(-n+2){display:none}
+#pwl .wi .p{font-variant-numeric:tabular-nums}#pwl .wi .mu{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#pwl .wi:hover{background:var(--bg)}#pwl .wi.sel{background:var(--bg)}
 .lot{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:6px;margin:5px 0}
 .lot button,.chips button,.fld{background:var(--bg);border:1px solid var(--bd);border-radius:8px}
 .lot button{font-size:18px;font-weight:600}.lot input{height:40px;text-align:center;font-size:18px;font-weight:600;min-width:0;width:100%}
@@ -288,9 +290,9 @@ body.fs #msh{bottom:calc(8px + env(safe-area-inset-bottom))}
 body.fs #tsh{left:auto;right:8px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:132px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100dvh - 64px);overflow-y:auto}
 body.fs #tsh .b{flex:none;height:38px;justify-content:center}
 body.fs #dock{bottom:calc(8px + env(safe-area-inset-bottom))}
-body.fs #sim{top:8px}body.fs #hdr{top:46px}
+body.fs #sim{top:48px;left:8px;right:auto;max-width:calc(100% - 16px)}body.fs #hdr{top:92px}
 body.fs:not(.tools) #left{display:none!important}
-body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:30;gap:6px}
+body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:30;gap:6px;justify-content:flex-end}
 #fsf .b{background:var(--pn);border:1px solid var(--bd);height:32px}
 }
 
@@ -384,6 +386,10 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
  <div id="bottom"><div id="rs" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the trades panel" title="Drag to resize · double-click to collapse or expand"></div><div class="tabs"><button data-t="pos">Positions <em id="n1">0</em></button><button data-t="pen">Pending <em id="n2">0</em></button><button data-t="his">History <em id="n3">0</em></button><span class="sp"></span><button class="ca" id="call"><i class="ph ph-x-circle"></i>Close all</button></div><div id="tbl"></div></div>
  <footer id="foot"><span>Simulated market · prices from historical data</span><span id="utc"></span></footer>
  <aside id="side">
+  <div class="ph-h"><span>Watchlist</span><span class="wlb"><button class="b" id="pwAdd" aria-label="Add symbol" title="Add symbol"><i class="ph ph-plus"></i></button></span></div>
+  <div id="pwl"></div>
+  <div class="card"><div><span>Balance</span><b id="s1"></b></div><div><span>Equity</span><b id="s2"></b></div><div><span>Floating P/L</span><b id="s3"></b></div><div><span>Margin used</span><b id="s4"></b></div><div><span>Free margin</span><b id="s5"></b></div></div>
+  <div id="oldord" hidden>
   <div class="hd">Order<span id="osym">EURUSD</span></div>
   <div class="t2"><button class="tile sell" id="tSell"><small>SELL</small><b id="sp1">–</b></button><button class="tile buy" id="tBuy"><small>BUY</small><b id="bp1">–</b></button></div>
   <div class="seg" id="seg"><button class="on" data-m="mkt">Market</button><button data-m="pen">Pending</button></div>
@@ -392,7 +398,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
    <div class="chips" id="chp"><button data-l="0.01">0.01</button><button data-l="0.1">0.10</button><button data-l="0.5">0.50</button><button data-l="1">1.00</button></div></div>
   <div class="t2"><div><label for="sli">Stop loss</label><div class="fld"><input id="sli" type="number" min="0" step="1"><span>pips</span></div></div><div><label for="tpi">Take profit</label><div class="fld"><input id="tpi" type="number" min="0" step="1"><span>pips</span></div></div></div>
   <div class="rr"><span class="mu">Risk / Reward</span><b id="rr">–</b></div>
-  <div class="card"><div><span>Balance</span><b id="s1"></b></div><div><span>Equity</span><b id="s2"></b></div><div><span>Floating P/L</span><b id="s3"></b></div><div><span>Margin used</span><b id="s4"></b></div><div><span>Free margin</span><b id="s5"></b></div></div>
+  </div>
  </aside>
  <div id="dock">
   <div id="dkh" role="button" aria-label="Trades panel. Tap to expand. Double tap or hold to hide."><span class="gp"></span><span id="dkL">No open positions</span><span class="sp"></span><span id="dkP"></span><i class="ph ph-caret-up" id="dkC"></i></div>
@@ -1192,7 +1198,7 @@ async function setTf(t){if(t==S.tf)return;const old=S.tf;S.tf=t;tfUI();persist()
  catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;setLd('');toast('Couldn’t load '+t+' history')}}
  finally{clearTimeout(lt)}}
 function setSym(s){if(s==S.sym)return;if(POS.length||PEN.length){toast('Close or cancel your open trades before switching pair');return}
- S.sym=s;symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
+ S.sym=s;if(window.__pw)window.__pw(s);symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
 /* ===== EVENTS ===== */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tf)setTf(b.dataset.tf);
@@ -1316,6 +1322,31 @@ renderLists(1);ui(1);requestAnimationFrame(frame);conn();
  $('#fsD').onclick=()=>$('#m2d').click();
  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&B.classList.contains('fs')){B.classList.remove('fs');$('#m2f i').className='ph ph-corners-out'}});
  const mp=$('#m2p'),src=$('#dkP');if(src)new MutationObserver(()=>{mp.textContent=src.textContent;mp.className=src.className}).observe(src,{childList:true,characterData:true,subtree:true});
+})();
+/* ===== desktop watchlist (right panel): your main-chart watchlist, prices as of the simulated time ===== */
+(function(){const box=$('#pwl');if(!box)return;
+ const DEFW=['EURUSD','GBPUSD','USDJPY','AUDUSD','XAUUSD','BTCUSD'];
+ let L=lsg('ptwl',null);if(!Array.isArray(L))L=(Array.isArray(mainS.wl)&&mainS.wl.length?mainS.wl:DEFW).slice();
+ L=L.filter(x=>CAT[x]);if(!L.includes(S.sym))L.unshift(S.sym);
+ const save=()=>lss('ptwl',L),Q={};let sig='',busy=0;
+ window.__pw=x=>{if(CAT[x]&&!L.includes(x)){L.push(x);save()}};
+ const day=()=>Math.floor((simT||0)/86400);
+ function draw(){if(!box.offsetParent)return;
+  const k=L.join()+'|'+S.sym;
+  if(k!==sig){sig=k;box.innerHTML=L.map(x=>`<div class="wi${x==S.sym?' sel':''}" data-s="${x}"><b>${x}</b><span class="p"></span><span class="mu">${CAT[x].n}</span><span class="c"></span>${x==S.sym?'':`<button class="rm" data-rm="${x}" aria-label="Remove ${x}"><i class="ph ph-x"></i></button>`}</div>`).join('')}
+  box.querySelectorAll('.wi').forEach(r=>{const x=r.dataset.s,q=Q[x]||{},f=PR(x);let p=q.p;if(x==S.sym&&PX)p=PX;
+   const pc=q.pc,ch=p!=null&&pc?p-pc:null,pe=r.querySelector('.p'),ce=r.querySelector('.c');
+   const pt=p!=null?(+p).toFixed(f):'—',ct=ch!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/pc*100).toFixed(2)+'%':'';
+   if(pe.textContent!==pt)pe.textContent=pt;if(ce.textContent!==ct)ce.textContent=ct;const cl='c '+(ch!=null&&ch<0?'dn':'up');if(ce.className!==cl)ce.className=cl})}
+ async function quote(){if(busy||!ok||loading||!ready_||!simT||!box.offsetParent)return;
+  const d=day(),x=[S.sym].concat(L).find(y=>!Q[y]||(Q[y].d!==d&&Date.now()-Q[y].t>15000));if(!x)return;
+  busy=1;try{const r=await send({ticks_history:CAT[x].d,style:'candles',granularity:86400,end:Math.floor(simT),count:2},8e3),c=r.candles||[];
+   Q[x]=c.length?{d,t:Date.now(),p:+c[c.length-1].close,pc:c.length>1?+c[c.length-2].close:+c[0].open}:{d,t:Date.now()}}
+  catch(e){Q[x]=Object.assign(Q[x]||{},{d,t:Date.now()})}finally{busy=0}}
+ box.addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(r){L=L.filter(y=>y!=r.dataset.rm);save();draw();return}
+  const w=e.target.closest('[data-s]');if(w)setSym(w.dataset.s)});
+ $('#pwAdd').onclick=()=>openM();
+ setInterval(quote,1500);setInterval(draw,500);draw();
 })();
 };
 /* ===== LOGIN SCREEN ===== */
