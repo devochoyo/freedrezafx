@@ -256,6 +256,40 @@ body.dkh #dkTab{display:block}
 #clk{flex:0 0 24px;width:24px;max-width:24px;padding:0;text-align:center;text-decoration:none;font-size:0;overflow:hidden}#clk::before{content:"◴";font-size:16px;line-height:1}
 #hdr{left:8px;right:8px;max-width:none}
 }
+
+/* ===== mobile: chart-first layout (same pattern as the main chart) ===== */
+#tsh,#msh,#fsf,#m2f,#m2m,#m2p{display:none}
+@media(max-width:767px) and (orientation:portrait),(max-width:767px) and (orientation:landscape) and (min-height:521px){
+#pa #ptop{height:34px;padding:0 8px;gap:8px}
+#ptop .box small{display:none}#ptop .box b{font-size:14px}#ptop .fund{height:28px;padding:0 8px}#ptop .fund span{display:none}#ptop .fund i{font-size:20px}
+#pa #cv{order:1;flex:1;min-height:0}
+#pa #left{order:2}
+#pa #m2{order:3;height:42px;padding:0 8px;gap:4px;border-bottom:0;border-top:1px solid var(--bd)}
+#tfs2,#m2u,#m2r,#m2t{display:none!important}
+#m2s{flex:1 1 auto;min-width:0;justify-content:flex-start;font-size:15px}
+#m2f,#m2m{display:inline-flex}
+#m2p{display:inline-block;font-size:12px;font-weight:700;margin-right:4px}
+#dock{display:none!important;position:fixed;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom));z-index:34;order:0}
+body #dock.show{display:block!important}
+#dock #dkh,#dock #mbar,#dkTab{display:none!important}
+#dock #dkx{max-height:min(46vh,340px);overflow:auto;padding:0 14px 8px}
+#sim{top:30px;left:8px;height:30px;gap:3px;padding:0 4px;max-width:calc(100% - 16px)}
+#sim .live,#clk{display:none!important}#sim .spd button{padding:3px 5px;font-size:11px}
+#fb{left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;justify-content:space-between}
+#toast{bottom:calc(58px + env(safe-area-inset-bottom))}
+#tsh,#msh{position:fixed;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom));z-index:36;background:var(--pn);border-top:1px solid var(--bd);padding:12px;gap:8px;flex-wrap:wrap}
+#tsh.show,#msh.show{display:flex}
+#tsh .b,#msh .b{border:1px solid var(--bd);flex:1 0 22%;height:42px}
+#tsh .b.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+body.fs #ptop,body.fs #m2{display:none!important}
+body.fs #pa{padding-top:env(safe-area-inset-top)}
+body.fs #tsh,body.fs #msh{bottom:calc(8px + env(safe-area-inset-bottom))}
+body.fs #dock{bottom:calc(8px + env(safe-area-inset-bottom))}
+body.fs #sim{top:8px}body.fs #hdr{top:46px}
+body.fs:not(.tools) #left{display:none!important}
+body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:30;gap:6px}
+#fsf .b{background:var(--pn);border:1px solid var(--bd);height:32px}
+}
 </style></head>
 <body>
 <div id="pa">
@@ -279,7 +313,9 @@ body.dkh #dkTab{display:block}
   <button class="b" id="m2d" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button>
   <button class="b" id="m2u" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b" id="m2r" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button>
-  <button class="b" id="m2t" aria-label="Theme"><i class="ph ph-moon"></i></button></div>
+  <button class="b" id="m2t" aria-label="Theme"><i class="ph ph-moon"></i></button>
+  <b id="m2p"></b><button class="b" id="m2f" aria-label="Fullscreen"><i class="ph ph-corners-out"></i></button>
+  <button class="b" id="m2m" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button></div>
  <nav id="left" aria-label="Drawing tools">
   <button class="b" data-tool="" aria-label="Cursor"><i class="ph ph-cursor"></i></button>
   <button class="b" data-tool="tl" aria-label="Trend line"><i class="ph ph-trend-up"></i></button>
@@ -331,6 +367,9 @@ body.dkh #dkTab{display:block}
  </div>
  <div id="dkTab" role="button" aria-label="Show trades panel. Double tap or hold."><span class="gp"></span></div>
 </div>
+<div id="tsh"></div>
+<div id="msh"><button class="b" data-m2="tr"><i class="ph ph-list-bullets"></i>Trades</button><button class="b" data-m2="un"><i class="ph ph-arrow-counter-clockwise"></i>Undo</button><button class="b" data-m2="re"><i class="ph ph-arrow-clockwise"></i>Redo</button><button class="b" data-m2="th"><i class="ph ph-moon"></i>Theme</button><button class="b" data-m2="ss"><i class="ph ph-clock-counter-clockwise"></i>Session</button><button class="b" data-m2="sy"><i class="ph ph-magnifying-glass"></i>Symbol</button></div>
+<div id="fsf"><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsM" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button><button class="b" id="fsX">Exit</button></div>
 <div id="modal"><div class="mod"><h3><span>Change Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"></div>
  <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Synthetic">Synthetic</button></div>
@@ -952,9 +991,22 @@ async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|
 /* The real candles of this timeframe for the replayed period. When a candle finishes in the replay it is swapped for the
    real one, so every finished candle is exactly what the real chart shows (even if a 1-minute candle was missing). */
 let NAT={};
-async function loadNat(sym,g,from,to){if(g<=60)return;let s0=Math.floor(from/g)*g;
+const NATC={};   // real candles of every timeframe already downloaded: switching back is instant, and only new candles are fetched
+async function loadNat(sym,g,from,to){if(g<=60){if(g===gr())NAT={};return}
+ const f0=Math.floor(from/g)*g,k=sym+'|'+g;let c=NATC[k];if(!c||c.from>f0)c=NATC[k]={from:f0,to:0,map:{}};
+ if(g===gr())NAT=c.map;let s0=c.to>f0?c.to:f0;
+ if(c.to&&c.to+g>to)return;   // nothing new can have finished since the last download
  for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
-  const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(c=>{if(c.time+g<=fin)NAT[c.time]=c});if(a.length<5000)break;s0=a[a.length-1].time+g}}
+  const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(x=>{if(x.time+g<=fin){c.map[x.time]=x;if(x.time+g>c.to)c.to=x.time+g}});if(a.length<5000)break;s0=a[a.length-1].time+g}}
+/* after a session loads, the other timeframes are downloaded quietly in the background (nearest first), so switching shows the chart straight away */
+let pfT=0;
+function prefetch(){const me=++pfT,tk=tok,sym=S.sym;if(!M.length)return;
+ (async()=>{await wait(1500);const ks=Object.keys(TF),ci=ks.indexOf(S.tf);
+  for(const k of ks.map((x,i)=>[x,Math.abs(i-ci)]).sort((x,y)=>x[1]-y[1]).map(x=>x[0])){const g=TF[k];
+   if(me!=pfT||tk!=tok||sym!=S.sym)return;if(g===gr())continue;
+   while(mBusy&&me==pfT)await wait(500);
+   try{await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60)])}catch(e){}
+   await wait(500)}})()}
 function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else{if(x&&NAT[x.time])Object.assign(x,NAT[x.time]);D.push({time:b,open:o,high:h,low:l,close:c})}}
 function rebuildD(){D=HT.slice();LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
@@ -975,9 +1027,8 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;more
   if(!m||!m.length)throw{message:'nodata'};SKIP=0;
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
-  let g,h;do{g=gr();h=await loadHT(g,sym);if(my!=tok)return false;
-   HT=h.ht;CUT=h.cut;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return false}while(g!==gr());   // timeframe changed while loading: load that one instead
-  rebuild();ready_=1;loading=0;setLd('');persist();return true}
+  let g,h;do{g=gr();[h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return false;HT=h.ht;CUT=h.cut}while(g!==gr());   // timeframe changed while loading: load that one instead
+  rebuild();ready_=1;loading=0;setLd('');persist();prefetch();return true}
  catch(e){if(my!=tok)return false;
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
   loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
@@ -1088,18 +1139,22 @@ function renderLists(force){const sig=tab+'|'+S.sym+'|'+POS.map(p=>p.id+':'+p.sl
 function updLive(){$$('[data-pl]').forEach(el=>{const p=POS.find(x=>x.id==el.dataset.pl);if(!p)return;const v=plv(p,mark(p)),t=sg(v);if(el.textContent!==t){el.textContent=t;el.className=(el.className.split(' ').filter(c=>c=='pl')[0]||'')+' '+(v>=0?'up':'dn')}});
  $$('[data-px]').forEach(el=>{const k=el.dataset.px,s=el.dataset.sym,v=k=='sell'?PX+SPR(s):PX;const t=PX?v.toFixed(PR(s)):'–';if(el.textContent!==t)el.textContent=t})}
 const pBtn=()=>{$('#pp i').className='ph ph-'+(playing?'pause':'play')};
-const tfUI=()=>{ $$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
+const tfUI=()=>{ mbl();$$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
  const active=$('#tfs2 [data-tf].on');if(active)active.scrollIntoView({block:'nearest',inline:innerWidth<=380?'start':'nearest'}); };
 const spUI=()=>$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==speed));
-const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;$('#m2s span').textContent=S.sym};
+function mbl(){const e=$('#m2s span');if(e)e.textContent=S.sym+' '+S.tf}
+const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;mbl()};
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
  $$('#bTh i,#m2t i').forEach(i=>i.className='ph ph-'+(L?'sun':'moon'))}
 async function setTf(t){if(t==S.tf)return;const old=S.tf;S.tf=t;tfUI();persist();
  if(loading||!M.length)return;      // a session is still loading: it picks up the new timeframe by itself
- const my=++tok,sym=S.sym;ready_=0;
- try{await online(8e3);if(my!=tok)return;const g=gr(),h=await loadHT(g,sym);if(my!=tok)return;NAT={};try{await loadNat(sym,g,M[0].time,M[M.length-1].time+60)}catch(e){}if(my!=tok)return;HT=h.ht;CUT=h.cut;rebuild();ready_=1}
- catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;toast('Couldn’t load '+t+' history')}}}
+ const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading '+t+'…')},250);
+ try{await online(8e3);if(my!=tok)return;const g=gr();
+  const [h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
+  HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch()}
+ catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;setLd('');toast('Couldn’t load '+t+' history')}}
+ finally{clearTimeout(lt)}}
 function setSym(s){if(s==S.sym)return;if(POS.length||PEN.length){toast('Close or cancel your open trades before switching pair');return}
  S.sym=s;symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
 /* ===== EVENTS ===== */
@@ -1171,7 +1226,7 @@ function rM(){const q=$('#q').value.trim().toUpperCase();$$('#chips .b').forEach
  $('#rows').innerHTML=Object.keys(CAT).filter(s=>(cat=='All'||CAT[s].c==cat)&&(AV?AV.has(CAT[s].d):!CAT[s].x)&&(!q||s.includes(q)||CAT[s].n.toUpperCase().includes(q)))
  .map(s=>`<div class="row" data-s="${s}"><b>${s}</b><span class="mu">${CAT[s].n.toUpperCase()}</span><span>${CAT[s].c}</span><span>Deriv</span><i></i></div>`).join('')}
 const openM=()=>{$('#modal').style.display='flex';$('#q').value='';cat='All';rM();$('#q').focus()},closeM=()=>$('#modal').style.display='none';
-$('#sb').onclick=$('#m2s').onclick=openM;$('#mX').onclick=closeM;$('#modal').onclick=e=>{if(e.target.id=='modal')closeM()};
+$('#sb').onclick=openM;$('#mX').onclick=closeM;$('#modal').onclick=e=>{if(e.target.id=='modal')closeM()};
 $('#q').oninput=rM;$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;rM()}};
 $('#rows').onclick=e=>{const r=e.target.closest('[data-s]');if(r){closeM();setSym(r.dataset.s)}};
 $('#q').onkeydown=e=>{if(e.key=='Enter'){const r=$('#rows .row');if(r){closeM();setSym(r.dataset.s)}}if(e.key=='Escape')closeM()};
@@ -1206,6 +1261,25 @@ theme();symUI();tfUI();spUI();pBtn();setTool(null);$('#bHide i').className='ph p
 ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
 renderLists(1);ui(1);requestAnimationFrame(frame);conn();
 
+/* ===== mobile: timeframe dropdown, menu, fullscreen, trades sheet ===== */
+(function(){const B=document.body,tsh=$('#tsh'),msh=$('#msh'),dk=$('#dock');
+ tsh.innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');tfUI();
+ const hide=()=>{tsh.classList.remove('show');msh.classList.remove('show')};
+ const tog=(el)=>{const on=!el.classList.contains('show');hide();el.classList.toggle('show',on)};
+ $('#m2s').onclick=e=>{e.stopPropagation();tog(tsh)};
+ $('#m2m').onclick=$('#fsM').onclick=e=>{e.stopPropagation();tog(msh)};
+ tsh.addEventListener('click',e=>{const b=e.target.closest('button');if(b)hide()});
+ const trades=()=>{const on=!dk.classList.contains('show');dk.classList.toggle('show',on);$('#dkx').classList.toggle('open',on);if(on)renderLists(1)};
+ msh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.m2;hide();
+  if(a=='tr')trades();else if(a=='un')undo();else if(a=='re')redo();else if(a=='th')$('#m2t').click();else if(a=='ss')$('#clk').click();else if(a=='sy')openM()});
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tsh,#msh,#m2s,#m2m,#fsM'))hide();if(dk.classList.contains('show')&&!e.target.closest('#dock,#msh,#m2m,#fsM')){dk.classList.remove('show')}});
+ const fs=on=>{B.classList.toggle('fs',on);$('#m2f i').className='ph ph-corners-'+(on?'in':'out');hide();
+  try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}};
+ $('#m2f').onclick=()=>fs(1);$('#fsX').onclick=()=>fs(0);
+ $('#fsD').onclick=()=>$('#m2d').click();
+ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&B.classList.contains('fs')){B.classList.remove('fs');$('#m2f i').className='ph ph-corners-out'}});
+ const mp=$('#m2p'),src=$('#dkP');if(src)new MutationObserver(()=>{mp.textContent=src.textContent;mp.className=src.className}).observe(src,{childList:true,characterData:true,subtree:true});
+})();
 };
 /* ===== LOGIN SCREEN ===== */
 (function(){const $=s=>document.getElementById(s);let mode='in',busy=0;
@@ -1246,4 +1320,5 @@ renderLists(1);ui(1);requestAnimationFrame(frame);conn();
 (function next(){if(window.LightweightCharts)return window.__ready('lib');
  if(i>=U.length){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:grid;place-items:center;background:#131722;color:#fff;z-index:99;text-align:center;padding:20px;font:600 15px sans-serif">Could not load the chart library.<br>Check your internet connection, then reload.</div>');return}
  const t=document.createElement('script');t.src=U[i++];t.onload=next;t.onerror=next;document.head.appendChild(t)})()})();
+
 </script></body></html>
