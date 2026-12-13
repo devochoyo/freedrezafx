@@ -118,6 +118,21 @@ body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 @media(min-width:768px) and (orientation:landscape) and (max-height:520px){body.fs #app{grid-template-columns:40px 1fr;grid-template-rows:38px 1fr 0}body.fs #cv{grid-row:2}}
 @media(max-width:767px){body.fs #app{display:flex;flex-direction:column;height:100dvh}body.fs #top{order:0;grid-column:auto}
 body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-top:1px solid var(--bd);padding:0 6px;overflow-x:auto;justify-content:flex-start}body.fs #cv{flex:1;order:1}}
+/* fullscreen on phones: chart first, like paper trade. No top bar; a few floating buttons; drawing tools only after tapping the pencil */
+#fsf{display:none}#fsT{gap:4px;font-weight:700;padding:0 10px}#fsT i{font-size:14px}
+@media(max-width:767px),(orientation:landscape) and (max-height:520px){
+body.fs #top{display:none!important}
+body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:30;gap:6px}
+#fsf .b{background:var(--pn);border:1px solid var(--bd);height:34px}#fsf .b.on{background:var(--ac);border-color:var(--ac);color:#fff}
+body.fs:not(.tools) #left{display:none!important}
+body.fs #hdr{top:50px}body.fs #rp{top:84px}
+}
+@media(orientation:landscape) and (max-height:520px){
+body.fs #app{display:grid;grid-template-columns:40px 1fr;grid-template-rows:0 1fr 0}body.fs:not(.tools) #app{grid-template-columns:0 1fr}
+body.fs #left{order:0;grid-column:1;grid-row:2;flex-direction:column;height:auto;border:0;border-right:1px solid var(--bd);padding:4px 0;overflow-y:auto;overflow-x:hidden;justify-content:flex-start}
+body.fs #cv{grid-column:2;grid-row:2}
+body.fs #fsf{right:60px}body.fs #hdr{top:8px;max-width:calc(100% - 340px)}body.fs #rp{top:50px;right:60px;left:auto}
+}
 /* sign-in / register screen */
 #splash,#auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
 #auth{display:none}
@@ -172,7 +187,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
  <header id="top">
   <span class="logo dsk">Dreza<span>Fx</span></span>
   <button class="b" id="sb" aria-label="Search symbol"><i class="ph ph-magnifying-glass"></i><span>EURUSD</span><i class="ph ph-plus"></i></button>
-  <span class="sep"></span><button class="b" id="tfd" aria-label="Timeframe" aria-haspopup="true"><span>4h</span><i class="ph ph-caret-down"></i></button><span id="tfs" role="menu"></span><span class="sep"></span>
+  <span class="sep"></span><button class="b" id="tfd" aria-label="Timeframe" aria-haspopup="true"><span>4h</span><i class="ph ph-caret-down"></i></button><span class="sep"></span>
   <span class="grp"><button class="b" id="bRp" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i><span class="dsk">Bar Replay</span></button>
   <button class="b" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button></span>
@@ -225,6 +240,8 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
  <aside id="wl"><div class="ph-h"><span>My Watchlist</span><span class="wlb"><button class="b" id="wlSes" aria-label="Show only the pairs for the current session" title="Session pairs: show only the pairs for the session you are in"><i class="ph ph-timer"></i></button><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></span></div><div id="wlCap"></div><div id="wlist"></div></aside>
  <footer id="bot"><span id="clock"></span></footer>
 </div>
+<span id="tfs" role="menu"></span>
+<div id="fsf"><button class="b" id="fsT" aria-label="Timeframe"><span>4h</span><i class="ph ph-caret-down"></i></button><button class="b" id="fsR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsH" aria-label="Theme"><i class="ph ph-moon"></i></button><button class="b" id="fsX">Exit</button></div>
 <nav id="nav">
  <button data-t="wl"><i class="ph ph-list-bullets"></i>Watchlist</button>
  <button data-t="ch"><svg class="ci" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 14v3M17 6v3M17 18v3"/><rect x="4.5" y="6" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1"/></svg>Chart</button>
@@ -947,12 +964,15 @@ const Cr=(s)=>s;
 function rWL(){const ss=SESP,L=wlSyms();wlCap(L);$('#wlist').innerHTML=L.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
  return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${ss?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button>`}</div>`}).join('')}
 function setSym(s){PV=null;UM=0;S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
-function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));$('#tfd span').textContent=t;load()}
+function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));$('#tfd span').textContent=$('#fsT span').textContent=t;load()}
 $('#tfs').innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');
 $('#tfs').onclick=e=>{const b=e.target.closest('[data-tf]');if(b){setTf(b.dataset.tf);tfClose()}};
-function tfClose(){$('#tfs').classList.remove('open');$('#tfd').classList.remove('open')}
-$('#tfd').onclick=e=>{e.stopPropagation();const m=$('#tfs'),on=!m.classList.contains('open');tfClose();if(!on)return;const r=$('#tfd').getBoundingClientRect();m.style.top=(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.classList.add('open');$('#tfd').classList.add('open');m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px'};
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tfs,#tfd'))tfClose()});
+function tfClose(){$('#tfs').classList.remove('open');$('#tfd').classList.remove('open');$('#fsT').classList.remove('open')}
+const tfOpen=(el)=>e=>{e.stopPropagation();const m=$('#tfs'),on=!m.classList.contains('open');tfClose();if(!on)return;const r=el.getBoundingClientRect();m.style.top=(r.bottom+6)+'px';m.classList.add('open');el.classList.add('open');m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px'};
+$('#tfd').onclick=tfOpen($('#tfd'));$('#fsT').onclick=tfOpen($('#fsT'));
+$('#fsR').onclick=()=>$('#bRp').click();$('#fsH').onclick=()=>$('#bTh').click();$('#fsX').onclick=()=>fs();
+$('#fsD').onclick=()=>{const on=document.body.classList.toggle('tools');$('#fsD').classList.toggle('on',on);$('#mbD').classList.toggle('on',on);if(!on)setTool(null)};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tfs,#tfd,#fsT'))tfClose()});
 $('#wlSes').classList.toggle('on',!!SESP);
 let sesPk='';const sesKey=()=>{try{const r=sesPairs();return r.k+(r.next?'*':'')}catch(e){return''}};
 $('#wlSes').onclick=()=>{SESP=SESP?0:1;ls.s('sesp',SESP);$('#wlSes').classList.toggle('on',!!SESP);sesPk=SESP?sesKey():'';toast(SESP?'Session pairs on':'Session pairs off');rWL();wlr()};
@@ -1050,7 +1070,7 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
  else if(k=='f'&&!m)fs()});
 /* ===== INIT ===== */
 theme();rWL();tab(isMob()?'wl':'ch');setTool(null);
-$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));$('#tfd span').textContent=S.tf;$('#sb span').textContent=S.sym;
+$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));$('#tfd span').textContent=$('#fsT span').textContent=S.tf;$('#sb span').textContent=S.sym;
 mbl();
 const sheet=$('#sheet'),sh=h=>{sheet.innerHTML=h;sheet.style.display='flex'},shX=()=>sheet.style.display='none';
 $('#mbS').onclick=e=>{e.stopPropagation();sh(Object.keys(TF).map(t=>`<button class="b${t==S.tf?' on':''}" data-tf="${t}">${t}</button>`).join('')+'<button class="b" data-a="sym" style="flex-basis:100%">Change symbol</button>')};
