@@ -27,9 +27,13 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 .b:hover{background:var(--pn)}.b.on{background:var(--ac);color:#fff}.b i{font-size:20px}
 #bPt{background:var(--ac);color:#fff;font-weight:600;height:34px;padding:0 14px;margin-left:6px;border-radius:8px}#bPt:hover{background:#0ea371}#bPt i{font-size:20px}
 #sb{font-weight:700;font-size:15px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:0 12px}#sb:hover{background:var(--bg);border-color:var(--ac)}
-#tfs{display:inline-flex;gap:2px}#tfs .b{font-weight:600;min-width:38px;color:var(--mu)}#tfs .b:hover{color:var(--tx)}#tfs .b.on{color:#fff}
+#tfd{font-weight:700;font-size:14px;gap:4px;padding:0 10px;border-radius:8px}#tfd i{font-size:14px}#tfd.open{background:var(--bg)}
+#tfs{display:none;position:fixed;z-index:60;background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:6px;gap:4px;grid-template-columns:repeat(4,minmax(46px,1fr));box-shadow:0 8px 24px rgba(0,0,0,.4)}#tfs.open{display:grid}
+#tfs .b{font-weight:600;color:var(--tx);height:36px}#tfs .b.on{color:#fff}
 #top .grp{display:inline-flex;align-items:center;gap:2px}
 @media(min-width:768px) and (max-width:1180px){#top .logo,#bRp>span{display:none}}
+@media(min-width:768px) and (max-width:1000px){#bCam,#bTr{display:none}}
+@media(max-width:767px){body.fs #top{gap:6px;padding:0 8px;overflow:hidden}body.fs #top .sep,body.fs #dot,body.fs #bUn,body.fs #bRe,body.fs #bPt{display:none}body.fs #sb{padding:0 10px}body.fs #sb i:last-child{display:none}body.fs #top .sp{flex:1 1 0}}
 .sp{flex:1}.sep{width:1px;height:20px;background:var(--bd);margin:0 6px;flex:none}
 .logo{font-weight:700;font-size:15px;margin-right:6px}.logo span,#wm span{color:var(--ac)}
 #dot{width:9px;height:9px;border-radius:50%;background:#f59e0b;flex:none;margin:0 6px}
@@ -168,7 +172,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
  <header id="top">
   <span class="logo dsk">Dreza<span>Fx</span></span>
   <button class="b" id="sb" aria-label="Search symbol"><i class="ph ph-magnifying-glass"></i><span>EURUSD</span><i class="ph ph-plus"></i></button>
-  <span class="sep"></span><span id="tfs"></span><span class="sep"></span>
+  <span class="sep"></span><button class="b" id="tfd" aria-label="Timeframe" aria-haspopup="true"><span>4h</span><i class="ph ph-caret-down"></i></button><span id="tfs" role="menu"></span><span class="sep"></span>
   <span class="grp"><button class="b" id="bRp" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i><span class="dsk">Bar Replay</span></button>
   <button class="b" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button></span>
@@ -943,9 +947,12 @@ const Cr=(s)=>s;
 function rWL(){const ss=SESP,L=wlSyms();wlCap(L);$('#wlist').innerHTML=L.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
  return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${ss?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button>`}</div>`}).join('')}
 function setSym(s){PV=null;UM=0;S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
-function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));load()}
+function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));$('#tfd span').textContent=t;load()}
 $('#tfs').innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');
-$('#tfs').onclick=e=>{const b=e.target.closest('[data-tf]');if(b)setTf(b.dataset.tf)};
+$('#tfs').onclick=e=>{const b=e.target.closest('[data-tf]');if(b){setTf(b.dataset.tf);tfClose()}};
+function tfClose(){$('#tfs').classList.remove('open');$('#tfd').classList.remove('open')}
+$('#tfd').onclick=e=>{e.stopPropagation();const m=$('#tfs'),on=!m.classList.contains('open');tfClose();if(!on)return;const r=$('#tfd').getBoundingClientRect();m.style.top=(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.classList.add('open');$('#tfd').classList.add('open');m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px'};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tfs,#tfd'))tfClose()});
 $('#wlSes').classList.toggle('on',!!SESP);
 let sesPk='';const sesKey=()=>{try{const r=sesPairs();return r.k+(r.next?'*':'')}catch(e){return''}};
 $('#wlSes').onclick=()=>{SESP=SESP?0:1;ls.s('sesp',SESP);$('#wlSes').classList.toggle('on',!!SESP);sesPk=SESP?sesKey():'';toast(SESP?'Session pairs on':'Session pairs off');rWL();wlr()};
@@ -1043,7 +1050,7 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
  else if(k=='f'&&!m)fs()});
 /* ===== INIT ===== */
 theme();rWL();tab(isMob()?'wl':'ch');setTool(null);
-$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));$('#sb span').textContent=S.sym;
+$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));$('#tfd span').textContent=S.tf;$('#sb span').textContent=S.sym;
 mbl();
 const sheet=$('#sheet'),sh=h=>{sheet.innerHTML=h;sheet.style.display='flex'},shX=()=>sheet.style.display='none';
 $('#mbS').onclick=e=>{e.stopPropagation();sh(Object.keys(TF).map(t=>`<button class="b${t==S.tf?' on':''}" data-tf="${t}">${t}</button>`).join('')+'<button class="b" data-a="sym" style="flex-basis:100%">Change symbol</button>')};
