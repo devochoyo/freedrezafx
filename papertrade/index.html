@@ -327,6 +327,10 @@ body.fs #sim{top:8px}body.fs #hdr{top:44px}
 body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));right:60px;z-index:30;gap:6px}
 #fsf .b{background:var(--pn);border:1px solid var(--bd);height:32px}
 }
+/* Data window dialog + app bar clock button */
+.wrow{display:flex;gap:10px}.wrow select{flex:1;min-width:0;height:44px;font-size:16px}
+@media(max-width:380px){#bWin{min-width:32px;width:32px;padding:0}}
+@media(max-width:340px){#bWin{display:none}}
 </style></head>
 <body>
 <div id="pa">
@@ -338,6 +342,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
   <span class="sep dsk"></span><span id="tfs" class="dsk"></span><span class="sep dsk"></span>
   <button class="b dsk" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b dsk" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button>
+  <button class="b" id="bWin" aria-label="Data window" title="Data window"><i class="ph ph-clock"></i></button>
   <span class="sp"></span><span id="dot" title="Connection"></span>
   <div class="box"><small>BALANCE</small><b id="bal">$0.00</b></div>
   <div class="box dsk"><small>EQUITY</small><b id="eq">$0.00</b></div>
@@ -410,7 +415,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
  <div id="dkTab" role="button" aria-label="Show trades panel. Double tap or hold."><span class="gp"></span></div>
 </div>
 <div id="tsh"></div>
-<div id="msh"><button class="b" data-m2="tr"><i class="ph ph-list-bullets"></i>Trades</button><button class="b" data-m2="un"><i class="ph ph-arrow-counter-clockwise"></i>Undo</button><button class="b" data-m2="re"><i class="ph ph-arrow-clockwise"></i>Redo</button><button class="b" data-m2="th"><i class="ph ph-moon"></i>Theme</button><button class="b" data-m2="ss"><i class="ph ph-clock-counter-clockwise"></i>Session</button><button class="b" data-m2="sy"><i class="ph ph-magnifying-glass"></i>Symbol</button><button class="b" data-m2="fs"><i class="ph ph-corners-out"></i>Fullscreen</button></div>
+<div id="msh"><button class="b" data-m2="tr"><i class="ph ph-list-bullets"></i>Trades</button><button class="b" data-m2="un"><i class="ph ph-arrow-counter-clockwise"></i>Undo</button><button class="b" data-m2="re"><i class="ph ph-arrow-clockwise"></i>Redo</button><button class="b" data-m2="th"><i class="ph ph-moon"></i>Theme</button><button class="b" data-m2="ss"><i class="ph ph-clock-counter-clockwise"></i>Session</button><button class="b" data-m2="wn"><i class="ph ph-clock"></i>Data window</button><button class="b" data-m2="sy"><i class="ph ph-magnifying-glass"></i>Symbol</button><button class="b" data-m2="fs"><i class="ph ph-corners-out"></i>Fullscreen</button></div>
 <div id="fsf"><button class="b" id="fsT" aria-label="Timeframe" aria-haspopup="true"><span>1h</span><i class="ph ph-caret-down"></i></button><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsM" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button><button class="b" id="fsX">Exit</button></div>
 <div id="modal"><div class="mod"><h3><span>Change Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"></div>
@@ -424,6 +429,10 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
 <div class="mk" id="mask2"><div class="dlg" role="dialog" aria-label="Session start"><div class="grab"></div>
  <h3>Session start<button id="x2" aria-label="Close"><i class="ph ph-x"></i></button></h3><p>Pick the date and time (UTC) the market simulation starts from. Open trades are closed and pending orders cancelled.</p>
  <input type="datetime-local" id="sdt" style="height:46px;font-size:16px"><button class="go" id="sgo">Start session</button></div></div>
+<div class="mk" id="mask4"><div class="dlg" role="dialog" aria-label="Data window"><div class="grab"></div>
+ <h3>Data window<button id="x4" aria-label="Close"><i class="ph ph-x"></i></button></h3><p>How far back older candles are loaded. This is the same setting as the Data window on the real chart.</p>
+ <div class="wrow"><select id="wUn" aria-label="Unit"><option value="m">Months</option><option value="y">Years</option></select><select id="wMo" aria-label="Amount"></select></div>
+ <button class="go" id="wGo">Apply</button></div></div>
 <div class="mk" id="mask3"><div class="dlg pl" role="dialog" aria-label="Order from plan"><div class="grab"></div>
  <h3><span id="plH">Order</span><button id="x3" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="ty" id="plTy"></div>
@@ -1021,7 +1030,7 @@ async function getM(sym,s,my){let miss=0;
 const HTC={};
 /* Old candles (before the replay starts) use the same depth per timeframe as the real chart:
    1m 5 days, 3m 14, 5m 30, up to 30m 90, hourly/4h 1 year, daily limited by the chart's "months" setting (default 6). */
-const HMON=()=>{try{const m=+window.CLOUD.data.s.months;return m>0?m:6}catch(e){return 6}};
+const HMON=()=>{try{const m=+window.CLOUD.data.s.months;if(m>0)return m}catch(e){}try{const m=+lsg('s',{}).months;if(m>0)return m}catch(e){}return 6};
 async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
  const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:3700,days=g<=300?cap:Math.min(want,cap),min=cut-days*864e2;
  let out=[],end=cut-1;
@@ -1284,6 +1293,24 @@ $('#rst').onclick=()=>confirm2('Reset account to $10,000 and clear all trades',(
 /* session start date */
 const sop=()=>{$('#mask2').classList.add('on');$('#sdt').value=new Date((simT||defStart())*1e3).toISOString().slice(0,16);$('#sdt').max=new Date(Date.now()-864e5).toISOString().slice(0,16)},scl=()=>$('#mask2').classList.remove('on');
 $('#clk').onclick=sop;$('#x2').onclick=scl;$('#mask2').onclick=e=>{if(e.target.id=='mask2')scl()};
+/* Data window: the same Months / Years setting as the real chart, saved to the same place so both charts agree */
+(function(){const mk=$('#mask4'),un=$('#wUn'),mo=$('#wMo');
+ const fill=(u,cur)=>{un.value=u;mo.innerHTML=(u=='y'?[1,2,3,4,5,6,7,8,9,10]:[1,3,6,12]).map(n=>`<option value="${u=='y'?n*12:n}">${n} ${u=='y'?'year':'month'}${n>1?'s':''}</option>`).join('');if(cur&&[...mo.options].some(o=>+o.value==cur))mo.value=cur};
+ const opn=()=>{const m=HMON();fill(m>12?'y':'m',m);mk.classList.add('on')},cls=()=>mk.classList.remove('on');
+ $('#bWin').onclick=opn;$('#x4').onclick=cls;mk.onclick=e=>{if(e.target===mk)cls()};
+ un.onchange=()=>fill(un.value,un.value=='y'?12:6);
+ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&mk.classList.contains('on'))cls()});
+ $('#wGo').onclick=async()=>{const m=+mo.value,label=mo.options[mo.selectedIndex].text;cls();if(!(m>0)||m===HMON())return;
+  try{const o=lsg('s',{});o.months=m;lss('s',o)}catch(e){}
+  if(cloud){const o=Object.assign({},cloud.data.s||{},{months:m});cloud.data.s=o;cloud.save('s',o)}
+  Object.keys(HTC).forEach(k=>{if(+k.split('|')[1]>300)delete HTC[k]});   // 5m and lower always load a fixed number of days, so only the longer timeframes need fresh history
+  if(loading||!M.length||gr()<=300){toast('Data window: '+label);return}
+  const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading history…')},250);
+  try{await online(8e3);if(my!=tok)return;const g=gr();
+   const [h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
+   HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch();toast('Data window: '+label)}
+  catch(e){if(my==tok){ready_=1;setLd('');toast('Couldn’t reload history')}}
+  finally{clearTimeout(lt)}}})();
 $('#sgo').onclick=async()=>{const v=$('#sdt').value;if(!v)return;const t=Date.parse(v+':00Z')/1e3;if(!(t>0)||t>Date.now()/1e3-864e2){toast('Pick a date at least a day in the past');return}
  scl();const prev=simT;closeAll('Closed');PEN=[];resetPlans();syncLines();if(!(await startSession(t,1))){toast('No data for that date. Going back to the previous time.');if(prev)await startSession(prev)}};
 /* keep everything saved when the page is left */
@@ -1314,7 +1341,7 @@ renderLists(1);ui(1);requestAnimationFrame(frame);conn();
  tsh.addEventListener('click',e=>{const b=e.target.closest('button');if(b)hide()});
  const trades=()=>{const on=!dk.classList.contains('show');dk.classList.toggle('show',on);$('#dkx').classList.toggle('open',on);if(on)renderLists(1)};
  msh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.m2;hide();
-  if(a=='tr')trades();else if(a=='un')undo();else if(a=='re')redo();else if(a=='th')$('#m2t').click();else if(a=='ss')$('#clk').click();else if(a=='sy')openM();else if(a=='fs')fs(1)});
+  if(a=='tr')trades();else if(a=='un')undo();else if(a=='re')redo();else if(a=='th')$('#m2t').click();else if(a=='ss')$('#clk').click();else if(a=='wn')$('#bWin').click();else if(a=='sy')openM();else if(a=='fs')fs(1)});
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tsh,#msh,#m2s,#fsT,#m2m,#fsM,#tM'))hide();if(dk.classList.contains('show')&&!e.target.closest('#dock,#msh,#m2m,#fsM,#tM')){dk.classList.remove('show')}});
  const fs=on=>{B.classList.toggle('fs',on);$('#m2f i').className='ph ph-corners-'+(on?'in':'out');hide();
   try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}};
