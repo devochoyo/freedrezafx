@@ -259,6 +259,7 @@ body.dkh #dkTab{display:block}
 
 /* ===== mobile: chart-first layout (same pattern as the main chart) ===== */
 #tsh,#msh,#fsf,#m2f,#m2m,#m2p,#tM{display:none}
+#fsT{gap:4px;font-weight:700;padding:0 10px}#fsT i{font-size:14px}
 @media(max-width:767px) and (orientation:portrait),(max-width:767px) and (orientation:landscape) and (min-height:521px){
 #pa #ptop{height:34px;padding:0 8px;gap:8px}
 #ptop .box small{display:none}#ptop .box b{font-size:14px}#ptop .fund{height:28px;padding:0 8px}#ptop .fund span{display:none}#ptop .fund i{font-size:20px}
@@ -283,7 +284,9 @@ body #dock.show{display:block!important}
 #tsh .b.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 body.fs #ptop,body.fs #m2{display:none!important}
 body.fs #pa{padding-top:env(safe-area-inset-top)}
-body.fs #tsh,body.fs #msh{bottom:calc(8px + env(safe-area-inset-bottom))}
+body.fs #msh{bottom:calc(8px + env(safe-area-inset-bottom))}
+body.fs #tsh{left:auto;right:8px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:132px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100dvh - 64px);overflow-y:auto}
+body.fs #tsh .b{flex:none;height:38px;justify-content:center}
 body.fs #dock{bottom:calc(8px + env(safe-area-inset-bottom))}
 body.fs #sim{top:8px}body.fs #hdr{top:46px}
 body.fs:not(.tools) #left{display:none!important}
@@ -315,7 +318,9 @@ body.fs #ptop{display:none!important}
 body.fs #pa{grid-template-rows:0 minmax(0,1fr)}
 body.fs:not(.tools) #pa{grid-template-columns:0 minmax(0,1fr)}
 body.fs:not(.tools) #left{display:none!important}
-body.fs #tsh,body.fs #msh,body.fs #dock{left:0}
+body.fs #msh,body.fs #dock{left:0}
+body.fs #tsh{left:auto;right:60px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:120px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100dvh - 60px);overflow-y:auto}
+body.fs #tsh .b{flex:none;height:34px;justify-content:center}
 body.fs #sim{top:8px}body.fs #hdr{top:44px}
 body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));right:60px;z-index:30;gap:6px}
 #fsf .b{background:var(--pn);border:1px solid var(--bd);height:32px}
@@ -400,7 +405,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
 </div>
 <div id="tsh"></div>
 <div id="msh"><button class="b" data-m2="tr"><i class="ph ph-list-bullets"></i>Trades</button><button class="b" data-m2="un"><i class="ph ph-arrow-counter-clockwise"></i>Undo</button><button class="b" data-m2="re"><i class="ph ph-arrow-clockwise"></i>Redo</button><button class="b" data-m2="th"><i class="ph ph-moon"></i>Theme</button><button class="b" data-m2="ss"><i class="ph ph-clock-counter-clockwise"></i>Session</button><button class="b" data-m2="sy"><i class="ph ph-magnifying-glass"></i>Symbol</button><button class="b" data-m2="fs"><i class="ph ph-corners-out"></i>Fullscreen</button></div>
-<div id="fsf"><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsM" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button><button class="b" id="fsX">Exit</button></div>
+<div id="fsf"><button class="b" id="fsT" aria-label="Timeframe" aria-haspopup="true"><span>1h</span><i class="ph ph-caret-down"></i></button><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsM" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button><button class="b" id="fsX">Exit</button></div>
 <div id="modal"><div class="mod"><h3><span>Change Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"></div>
  <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Synthetic">Synthetic</button></div>
@@ -1173,7 +1178,7 @@ const pBtn=()=>{$('#pp i').className='ph ph-'+(playing?'pause':'play')};
 const tfUI=()=>{ mbl();$$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
  const active=$('#tfs2 [data-tf].on');if(active)active.scrollIntoView({block:'nearest',inline:innerWidth<=380?'start':'nearest'}); };
 const spUI=()=>$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==speed));
-function mbl(){const e=$('#m2s span');if(e)e.textContent=S.sym+' '+S.tf}
+function mbl(){const e=$('#m2s span');if(e)e.textContent=S.sym+' '+S.tf;const f=$('#fsT span');if(f)f.textContent=S.tf}
 const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;mbl()};
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
@@ -1298,12 +1303,13 @@ renderLists(1);ui(1);requestAnimationFrame(frame);conn();
  const hide=()=>{tsh.classList.remove('show');msh.classList.remove('show')};
  const tog=(el)=>{const on=!el.classList.contains('show');hide();el.classList.toggle('show',on)};
  $('#m2s').onclick=e=>{e.stopPropagation();tog(tsh)};
+ $('#fsT').onclick=e=>{e.stopPropagation();tog(tsh)};
  $('#m2m').onclick=$('#fsM').onclick=$('#tM').onclick=e=>{e.stopPropagation();tog(msh)};
  tsh.addEventListener('click',e=>{const b=e.target.closest('button');if(b)hide()});
  const trades=()=>{const on=!dk.classList.contains('show');dk.classList.toggle('show',on);$('#dkx').classList.toggle('open',on);if(on)renderLists(1)};
  msh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.m2;hide();
   if(a=='tr')trades();else if(a=='un')undo();else if(a=='re')redo();else if(a=='th')$('#m2t').click();else if(a=='ss')$('#clk').click();else if(a=='sy')openM();else if(a=='fs')fs(1)});
- document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tsh,#msh,#m2s,#m2m,#fsM,#tM'))hide();if(dk.classList.contains('show')&&!e.target.closest('#dock,#msh,#m2m,#fsM,#tM')){dk.classList.remove('show')}});
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tsh,#msh,#m2s,#fsT,#m2m,#fsM,#tM'))hide();if(dk.classList.contains('show')&&!e.target.closest('#dock,#msh,#m2m,#fsM,#tM')){dk.classList.remove('show')}});
  const fs=on=>{B.classList.toggle('fs',on);$('#m2f i').className='ph ph-corners-'+(on?'in':'out');hide();
   try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}};
  $('#m2f').onclick=()=>fs(1);$('#fsX').onclick=()=>fs(0);
