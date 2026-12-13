@@ -179,17 +179,24 @@ body.fs #fsf{right:60px}body.fs #hdr{top:8px;max-width:calc(100% - 340px)}body.f
 .mpp{margin-left:auto;font-weight:700;white-space:nowrap}.mpp small{font-weight:500;opacity:.85}.mpp.up{color:var(--up)}.mpp.dn{color:var(--dn)}
 .mph .b{padding:2px 5px;min-width:26px;height:26px}
 .mpc{position:relative;flex:1;min-height:0}
-.mrs{flex:none;height:16px;position:relative;cursor:ns-resize;touch-action:none;background:var(--pn);border-top:1px solid var(--bd)}
-.mrs:after{content:"";position:absolute;left:50%;top:6px;width:44px;height:4px;margin-left:-22px;border-radius:3px;background:var(--bd);transition:background .15s}.mrs:hover:after,.mrs.on:after{background:var(--ac)}
+.mrs{flex:none;height:14px;position:relative;cursor:ns-resize;touch-action:none;background:var(--pn);border-top:1px solid var(--bd)}
+.mrs:after{content:"";position:absolute;left:50%;top:5px;width:44px;height:4px;margin-left:-22px;border-radius:3px;background:var(--bd);transition:background .15s}.mrs:hover:after,.mrs.on:after{background:var(--ac)}
 body.mrz{cursor:ns-resize;-webkit-user-select:none;user-select:none}
 .mpl{display:none;position:absolute;inset:34px 0 0 0;align-items:center;justify-content:center;color:var(--mu);font-size:13px;pointer-events:none;text-align:center;padding:0 12px}
 @media(max-width:767px){#mbar .mt,#mbar .lx,#mCnt{display:none}#mbar{gap:6px;overflow:visible}#mbar .mgl{margin-left:auto}.mph select{max-width:90px}}
 /* phones: the layout arranges itself (portrait: one column, landscape: fits the screen), so the per-row buttons are hidden */
 @media(max-width:767px),(orientation:landscape) and (max-height:520px){#mbar .mgl{display:none}#mbar #mAdd{margin-left:auto}}
-@media(orientation:landscape) and (max-height:520px){#mbar{padding:3px 8px}.mrs{height:14px}.mrs:after{top:5px}.mph{padding:2px 6px}.mph .b{height:24px}.mph select{padding:1px 3px}}
+@media(orientation:landscape) and (max-height:520px){#mbar{padding:3px 8px}.mrs{display:none}#mgrid{gap:4px;padding:4px;overflow:hidden}.mph{padding:2px 6px;gap:4px}.mph .b{height:24px;min-width:24px}.mph select{padding:1px 3px;font-size:11px}.mpp{font-size:11px}.mpl{inset:28px 0 0 0}}
 /* fullscreen: keep the multi-layout bar clear of the floating buttons */
-@media(max-width:767px) and (orientation:portrait){body.fs.mulon #mul{top:50px}}
-@media(orientation:landscape) and (max-height:520px){body.fs.mulon #mbar{padding-right:340px}}
+/* phone fullscreen + multi-layout: one slim top row holds the multi-layout bar AND the Theme/Exit buttons; timeframe, replay and pencil do not apply here so they are hidden */
+body.fs.mulon #fsT,body.fs.mulon #fsR,body.fs.mulon #fsD{display:none}
+@media(max-width:767px),(orientation:landscape) and (max-height:520px){
+body.fs.mulon #fsf{top:calc(6px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right))}
+body.fs.mulon #fsf .b{height:30px}
+body.fs.mulon #mbar{min-height:44px;padding-top:calc(6px + env(safe-area-inset-top));padding-right:calc(124px + env(safe-area-inset-right))}}
+@media(orientation:landscape) and (max-height:520px){
+body.fs.mulon #fsf{top:3px}body.fs.mulon #fsf .b{height:26px}
+body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-right:130px}}
 </style></head>
 <body class="t-ch">
 <div id="app">
@@ -1132,6 +1139,8 @@ function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
  const sel=el.querySelector('.mps');sel.innerHTML=mSyms().concat(mSyms().includes(p.sym)?[]:[p.sym]).map(s=>`<option value="${s}">${s}</option>`).join('');sel.value=p.sym;
  const tsel=el.querySelector('.mpt');tsel.innerHTML=MTF.map(t=>`<option>${t}</option>`).join('');tsel.value=p.tf;
  const box=el.querySelector('.mpc');
+ p.touched=0;['pointerdown','wheel'].forEach(ev=>box.addEventListener(ev,()=>{p.touched=1},{passive:true}));
+ {let rt=0;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(MUL.on&&p.D.length&&!p.touched&&Math.abs(box.clientWidth-(p.fw||0))>24)mFit(p)},150)}).observe(box)}   // keeps the candles filling the screen after rotating, resizing or changing the layout
  p.ch=LightweightCharts.createChart(box,{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
   timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:1.2},
   handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true},mouseWheel:true,pinch:true},   // drag the price bar to stretch or squeeze the candles, double-click it to reset
@@ -1142,7 +1151,7 @@ function mPanel(cfg){const el=document.createElement('div');el.className='mpn';
   paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{try{mDrawings(p,sc.context,sc.mediaSize.width,sc.mediaSize.height)}catch(e){}})}})}]});
  sel.onchange=()=>{p.sym=sel.value;mFmt(p);mSave();mLoad(p)};
  tsel.onchange=()=>{p.tf=tsel.value;mSave();mLoad(p)};
- el.querySelector('.mpr').onclick=()=>mFit(p);
+ el.querySelector('.mpr').onclick=()=>{p.touched=0;mFit(p)};
  el.querySelector('.mpx').onclick=()=>mRemove(p);
  return p}
 /* your saved drawings, painted on each screen by the chart itself (same look as the main chart; read-only here) */
@@ -1184,12 +1193,12 @@ function mDrawings(p,c,W,H){
  }catch(e){}});
  c.restore()}
 function mFmt(p){const d=PR(p.sym);p.ser.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/10**d}})}
-function mFit(p){try{p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length;p.ch.timeScale().setVisibleLogicalRange({from:n-120,to:n+8})}catch(e){}}
+function mFit(p){try{p.ch.priceScale('right').applyOptions({autoScale:true});const n=p.D.length,w=p.el.querySelector('.mpc').clientWidth||320,bars=Math.max(30,Math.min(160,Math.round((w-64)/6)));p.fw=w;p.ch.timeScale().setVisibleLogicalRange({from:n-bars,to:n+6})}catch(e){}}
 function mMsg(p,t){p.el.querySelector('.mpl').textContent=t||'';p.el.querySelector('.mpl').style.display=t?'flex':'none'}
 function mPrice(p){const n=p.D.length;if(!n)return;const c=p.D[n-1],pc=p.D[n-2],ch=pc?c.close-pc.close:c.close-c.open,up=ch>=0,f=PR(p.sym),e=p.el.querySelector('.mpp');
  e.className='mpp '+(up?'up':'dn');e.innerHTML=c.close.toFixed(f)+' <small>'+(up?'+':'')+(ch/(pc?pc.close:c.open)*100).toFixed(2)+'%</small>'}
 const mDraw=p=>{p.D=isAg(p.tf)?mAgg(p.raw,p.tf):p.raw};
-async function mLoad(p){const my=++p.tok;p.loading=1;p.raw=[];p.D=[];p.ser.setData([]);mMsg(p,'Loading '+p.sym+'…');
+async function mLoad(p){const my=++p.tok;p.loading=1;p.touched=0;p.raw=[];p.D=[];p.ser.setData([]);mMsg(p,'Loading '+p.sym+'…');
  const g=TF[p.tf],ag=p.tf=='1W',count=ag?3000:g<=300?2000:1500,code=CAT[p.sym].d;
  for(let n=0;n<4;n++){
   try{await online(8e3);if(my!=p.tok||!MUL.on)return;
@@ -1225,9 +1234,9 @@ setInterval(()=>{if(!MUL.on||document.hidden||!ok)return;const now=Date.now();le
  MUL.P.forEach(p=>{if(p.loading||!p.raw.length)return;const q=now-p.lastLive;if(q>8e3)quiet++;
   if(q>5e3&&now>=p.pollAt&&!p.busy){p.pollAt=now+(q>6e4?2e4:5e3);mSync(p)}});
  if(quiet&&now-MUL.subAt>3e4)mSubs()},2e3);
-function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n/c),mob=isMob(),land=pL.matches,min=land?110:mob?330:(c==1?300:240);MUL.c=c;
- const rh=MUL.rhAll[c]||[];
- g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=Array.from({length:rows},(_,r)=>rh[r]?rh[r]+'px':`minmax(${min}px,1fr)`).join(' ');
+function mLayout(){const g=$('#mgrid'),n=MUL.P.length,c=mCols(),rows=Math.ceil(n/c),mob=isMob(),land=pL.matches,min=land?0:mob?300:(c==1?300:240);MUL.c=c;
+ const rh=land?[]:(MUL.rhAll[c]||[]);
+ g.style.gridTemplateColumns=`repeat(${c},minmax(0,1fr))`;g.style.gridTemplateRows=Array.from({length:rows},(_,r)=>rh[r]?rh[r]+'px':(land?'minmax(0,1fr)':`minmax(${min}px,1fr)`)).join(' ');
  $$('#mbar [data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c==MUL.cols));$('#mAdd').style.display=n>=4?'none':'';$('#mCnt').textContent=n+(n==1?' screen':' screens');
  MUL.P.forEach(p=>p.el.querySelector('.mpx').style.display=n<=1?'none':'')}
 function mAdd(){if(MUL.P.length>=4)return;const used=MUL.P.map(p=>p.sym),sym=mSyms().find(s=>!used.includes(s))||'EURUSD',p=mPanel({s:sym,t:'15m'});
