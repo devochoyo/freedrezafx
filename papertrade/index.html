@@ -1032,7 +1032,7 @@ const HTC={};
    1m 5 days, 3m 14, 5m 30, up to 30m 90, hourly/4h 1 year, daily limited by the chart's "months" setting (default 6). */
 const HMON=()=>{try{const m=+window.CLOUD.data.s.months;if(m>0)return m}catch(e){}try{const m=+lsg('s',{}).months;if(m>0)return m}catch(e){}return 6};
 async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
- const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:3700,days=g<=300?cap:Math.min(want,cap),min=cut-days*864e2;
+ const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=g<=300?cap:Math.min(want,cap,45000*g/864e2),min=cut-days*864e2;   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
  let out=[],end=cut-1;
  for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil((end-min)/g)+2);if(count<2)break;
   let r;try{r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
@@ -1304,11 +1304,13 @@ $('#clk').onclick=sop;$('#x2').onclick=scl;$('#mask2').onclick=e=>{if(e.target.i
   try{const o=lsg('s',{});o.months=m;lss('s',o)}catch(e){}
   if(cloud){const o=Object.assign({},cloud.data.s||{},{months:m});cloud.data.s=o;cloud.save('s',o)}
   Object.keys(HTC).forEach(k=>{if(+k.split('|')[1]>300)delete HTC[k]});   // 5m and lower always load a fixed number of days, so only the longer timeframes need fresh history
-  if(loading||!M.length||gr()<=300){toast('Data window: '+label);return}
+  const lim=g0=>g0<=60?5:g0<=180?14:g0<=300?30:g0<=1800?90:0,note=lim(gr())&&(gr()<=300||m*30.5>lim(gr()))?' · '+S.tf+' always loads '+lim(gr())+' days, switch to 1h or higher to see it':'';
+  if(loading||!M.length||gr()<=300){toast('Data window: '+label+note);return}
   const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading history…')},250);
   try{await online(8e3);if(my!=tok)return;const g=gr();
    const [h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
-   HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch();toast('Data window: '+label)}
+   HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch();
+   if(D.length){ts.setVisibleLogicalRange({from:0,to:D.length+30});toast('Data window: '+label+' · '+D.length.toLocaleString()+' candles from '+new Date(D[0].time*1e3).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+note)}}
   catch(e){if(my==tok){ready_=1;setLd('');toast('Couldn’t reload history')}}
   finally{clearTimeout(lt)}}})();
 $('#sgo').onclick=async()=>{const v=$('#sdt').value;if(!v)return;const t=Date.parse(v+':00Z')/1e3;if(!(t>0)||t>Date.now()/1e3-864e2){toast('Pick a date at least a day in the past');return}
