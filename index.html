@@ -328,12 +328,28 @@ const TF={'1m':60,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'1h':3600,'2h
 const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candles
 /* TradingView-style forex bars: 2h/4h/8h candles are built from 1h candles and anchored to the 17:00 New York open (22:00 UTC in winter, 21:00 UTC in summer), like TradingView. Deriv's own 4h candles are cut at 00:00/04:00/08:00 UTC, which gives different highs, lows and wicks. Only real forex/metal pairs (frx...) use this; crypto, synthetics and indices keep the exchange grid. */
 const TVAG={'2h':7200,'4h':14400,'8h':28800};
-const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!(TVAG[t]&&c&&c.d&&/^frx/.test(c.d))};
+const TVDAY={'1D':1,'1W':1,'1M':1,'1Y':1};   // daily and longer bars: also anchored to 17:00 New York (week = Sunday 17:00 NY, month/year by trading date)
+const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!((TVAG[t]||TVDAY[t])&&c&&c.d&&/^frx/.test(c.d))};
+const isTVD=(t,s)=>!!TVDAY[t]&&isTV(t,s);
 const isBuilt=(t,s)=>isAg(t)||isTV(t,s);   // the chart candles (D) are built from the downloaded candles (RAW)
-const FG=(t,s)=>isTV(t,s)?3600:TF[t];     // granularity that is downloaded and streamed
+const FG=(t,s)=>isTV(t,s)?3600:TF[t];     // granularity that is streamed and synced (1h for every TradingView-style timeframe)
+const LDG=(t,s)=>TVAG[t]&&isTV(t,s)?3600:TF[t];   // granularity of the main history download (2h/4h/8h from 1h; 1D+ keep the daily history and get the recent part from 1h)
 const nyF=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}),nyC={};
 const nyOff=t=>{const h=Math.floor(t/3600);let v=nyC[h];if(v===undefined){const o={};nyF.formatToParts(new Date(h*36e5)).forEach(q=>o[q.type]=q.value);v=nyC[h]=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour,+o.minute,+o.second)/1e3-h*3600}return v};
 const tvB=(t,g)=>{const o=nyOff(t);return Math.floor((t+o+25200)/g)*g-25200-o};
+const fromTL=tl=>{const g=tl-25200;let t=g-nyOff(g);t=g-nyOff(t);return t};   // trading date (midnight) -> its 17:00 New York start
+function tvBar(t,tf){const ds=tvB(t,86400);if(tf=='1D')return ds;const tl=ds+nyOff(ds)+25200,d=new Date(tl*1e3);
+ if(tf=='1W')return fromTL(tl-((d.getUTCDay()+6)%7)*86400);
+ if(tf=='1M')return fromTL(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3);
+ return fromTL(Date.UTC(d.getUTCFullYear(),0,1)/1e3)}
+/* old daily candles (midnight UTC) up to the first full 17:00 NY day, then 1h candles: no day is counted twice */
+function tvCombine(dl,hl){if(!hl.length)return dl;let B=tvB(hl[0].time,86400);if(B<hl[0].time)B+=86400;
+ return dl.filter(c=>tvB(c.time,86400)+86400<=B).concat(hl.filter(c=>c.time>=B))}
+/* the last 420 days of 1h candles for 1D/1W/1M/1Y (kept on the device, only new candles are downloaded next time) */
+async function hrs(sym,days,my){const st=sym+'|3600'+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),sv=await dbGet(st);if(my!=tok)return[];const now=Date.now()/1e3;let c=sv?sv.c.filter(x=>!x.ref):[];
+ if(c.length&&sv.days>=days){const f=await hist(sym,3600,Math.ceil((now-c[c.length-1].time)/864e2)+4,my);if(my!=tok)return[];c=merge(c,f.slice(1))}
+ else{const f=await hist(sym,3600,days,my);if(my!=tok)return[];c=merge(c,f)}
+ dbPut(st,{c,days:Math.max(days,sv?sv.days:0)});return c.filter(x=>x.time>=now-(days+2)*864e2)}
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
 const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar',SEK:'Swedish Krona',NOK:'Norwegian Krone',PLN:'Polish Zloty',MXN:'Mexican Peso',SGD:'Singapore Dollar',ZAR:'South African Rand',TRY:'Turkish Lira',HKD:'Hong Kong Dollar',CNH:'Chinese Yuan (offshore)',DKK:'Danish Krone',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',THB:'Thai Baht',XAU:'Gold',XAG:'Silver',XPD:'Palladium',XPT:'Platinum'};
 const CAT={};
@@ -479,7 +495,7 @@ function paint(price){lastPaint=Date.now();D=isBuilt(S.tf)?agg(RAW):RAW;if(Q[S.s
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 function agg(a){const o=[],tf=S.tf;a.forEach(c=>{const d=new Date(c.time*1e3);
- const w=TVAG[tf]&&isTV(tf)?tvB(c.time,TVAG[tf]):tf=='1M'?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3:tf=='1Y'?Date.UTC(d.getUTCFullYear(),0,1)/1e3:c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2,l=o[o.length-1];
+ const w=isTV(tf)?(TVAG[tf]?tvB(c.time,TVAG[tf]):tvBar(c.time,tf)):tf=='1M'?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3:tf=='1Y'?Date.UTC(d.getUTCFullYear(),0,1)/1e3:c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close;if(!c.ref)delete l.ref}else o.push(Object.assign({},c,{time:w}))});return o}
 /* ===== SAVED CANDLES (IndexedDB) ===== */
 const idb=new Promise(res=>{try{const q=indexedDB.open('dzfx-candles',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=q.onblocked=()=>res(null)}catch(e){res(null)}});
@@ -511,7 +527,7 @@ function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
 $('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
-async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=FG(tf,sym),p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
+async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=LDG(tf,sym),p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
  /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
  const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
  const days0=tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap);
@@ -548,8 +564,10 @@ async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,
     if(g==86400){const start=all[0].time,from=now-days*864e2;
      if(start-from>14*864e2)try{all=merge(await older(sym,from,start),all)}catch(e){done=0;toast('Older history unavailable right now')}
      if(my!=tok)return}}
+   let allT=all;
+   if(isTVD(tf,sym)){try{const hl=await hrs(sym,Math.min(days,420),my);if(my!=tok)return;allT=tvCombine(all,hl)}catch(e){}}   // 1D/1W/1M/1Y: the recent part comes from 1h candles cut at 17:00 New York
    dbPut(store,{c:all,days:done});
-   loading=0;show(trim(all));
+   loading=0;show(trim(allT));
    ldFails=0;subLive(my);
    [700,2500,7000].forEach(ms=>setTimeout(()=>{if(my==tok)syncTail()},ms));   // the candles were downloaded a moment ago: re-check what the market did since, so nothing is missed
    return}
@@ -1194,7 +1212,7 @@ const MTF=['1m','5m','15m','30m','1h','4h','1D','1W'];
 const MUL={on:0,P:[],cols:2,subAt:0,st:0,c:1,rhAll:ls.g('mulh',{})};
 const pL=matchMedia('(orientation:landscape) and (max-height:520px)');   // phone held sideways
 const mSyms=()=>Object.keys(CAT).filter(k=>!CAT[k].idx&&has(k,AV));
-function mAgg(a,tf,sym){const o=[];a.forEach(c=>{const d=new Date(c.time*1e3),w=TVAG[tf]&&isTV(tf,sym)?tvB(c.time,TVAG[tf]):tf=='1W'?c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2:c.time,l=o[o.length-1];
+function mAgg(a,tf,sym){const o=[];a.forEach(c=>{const d=new Date(c.time*1e3),w=isTV(tf,sym)?(TVAG[tf]?tvB(c.time,TVAG[tf]):tvBar(c.time,tf)):tf=='1W'?c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2:c.time,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push(Object.assign({},c,{time:w}))});return o}
 const mCols=()=>{const n=MUL.P.length;if(pL.matches)return n<=1?1:2;if(isMob())return 1;const c=MUL.cols;return Math.max(1,c==4?n:Math.min(c,n))};   // phone: sideways fits 2 across, upright is one per column
 function mSave(){ls.s('mul',{c:MUL.cols,p:MUL.P.map(p=>({s:p.sym,t:p.tf}))})}
@@ -1303,11 +1321,13 @@ function mPrice(p){const n=p.D.length;if(!n)return;const c=p.D[n-1],pc=p.D[n-2],
  e.className='mpp '+(up?'up':'dn');e.innerHTML=c.close.toFixed(f)+' <small>'+(up?'+':'')+(ch/(pc?pc.close:c.open)*100).toFixed(2)+'%</small>'}
 const mDraw=p=>{p.D=isBuilt(p.tf,p.sym)?mAgg(p.raw,p.tf,p.sym):p.raw};
 async function mLoad(p){const my=++p.tok;p.loading=1;p.touched=0;p.raw=[];p.D=[];p.ser.setData([]);mMsg(p,'Loading '+p.sym+'…');
- const g=FG(p.tf,p.sym),ag=p.tf=='1W',count=ag?3000:isTV(p.tf,p.sym)?4500:g<=300?2000:1500,code=CAT[p.sym].d;
+ const g=FG(p.tf,p.sym),ag=p.tf=='1W',count=isTV(p.tf,p.sym)?5000:ag?3000:g<=300?2000:1500,code=CAT[p.sym].d;
  for(let n=0;n<4;n++){
   try{await online(8e3);if(my!=p.tok||!MUL.on)return;
    const r=await send({ticks_history:code,style:'candles',granularity:g,end:'latest',count},2e4);if(my!=p.tok||!MUL.on)return;
-   const raw=uniq(onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g));if(!raw.length)throw{message:'No data'};
+   let raw=uniq(onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g));if(!raw.length)throw{message:'No data'};
+   if(isTVD(p.tf,p.sym)){try{const r2=await send({ticks_history:code,style:'candles',granularity:86400,end:'latest',count:3000},2e4);if(my!=p.tok||!MUL.on)return;
+    raw=tvCombine(uniq(onGrid((r2.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),86400)),raw)}catch(e){}}
    p.raw=raw;mDraw(p);p.ser.setData(p.D);mFit(p);mPrice(p);p.loading=0;p.lastLive=0;mMsg(p,'');mSubsSoon();return}
   catch(e){if(my!=p.tok)return;if(n<3)await wait(1200*(n+1))}}
  p.loading=0;mMsg(p,"Couldn't load "+p.sym+' '+p.tf+' — retrying…');setTimeout(()=>{if(my==p.tok&&MUL.on)mLoad(p)},4000)}
