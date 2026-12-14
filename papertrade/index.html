@@ -466,7 +466,33 @@ try{if(JSON.parse(localStorage.getItem('dzfx.s')).theme=='light')document.body.c
  window.__ready=k=>{need[k]=1;if(need.lib&&need.user&&!window.__on){window.__on=1;document.getElementById('splash').style.display='none';document.getElementById('auth').style.display='none';window.__boot()}}})();
 window.__boot=()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const TF={'1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400,'1D':86400};
+const TF={'1m':60,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'8h':28800,'1D':86400,'1W':86400,'1M':86400,'1Y':86400};
+const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candles
+/* TradingView-style forex bars (same rules as the main chart): 2h/4h/8h/1D/1W/1M/1Y candles of real forex and metal pairs (frx...) are anchored to the 17:00 New York open (22:00 UTC in winter, 21:00 UTC in summer). Crypto and synthetic indices keep the exchange grid. */
+const TVAG={'2h':7200,'4h':14400,'8h':28800};
+const TVDAY={'1D':1,'1W':1,'1M':1,'1Y':1};
+const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!((TVAG[t]||TVDAY[t])&&c&&c.d&&/^frx/.test(c.d))};
+const isBuilt=(t,s)=>isAg(t)||isTV(t,s);   // candles of this timeframe are built from smaller downloaded candles
+const FG=(t,s)=>isTV(t,s)?3600:TF[t];      // granularity that is downloaded and folded into the candles (1h for every TradingView-style timeframe)
+const nyF=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}),nyC={};
+const nyOff=t=>{const h=Math.floor(t/3600);let v=nyC[h];if(v===undefined){const o={};nyF.formatToParts(new Date(h*36e5)).forEach(q=>o[q.type]=q.value);v=nyC[h]=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour,+o.minute,+o.second)/1e3-h*3600}return v};
+const tvB=(t,g)=>{const o=nyOff(t);return Math.floor((t+o+25200)/g)*g-25200-o};
+const fromTL=tl=>{const g=tl-25200;let t=g-nyOff(g);t=g-nyOff(t);return t};   // trading date (midnight) -> its 17:00 New York start
+function tvBar(t,tf){const ds=tvB(t,86400);if(tf=='1D')return ds;const tl=ds+nyOff(ds)+25200,d=new Date(tl*1e3);
+ if(tf=='1W')return fromTL(tl-((d.getUTCDay()+6)%7)*86400);
+ if(tf=='1M')return fromTL(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3);
+ return fromTL(Date.UTC(d.getUTCFullYear(),0,1)/1e3)}
+/* old daily candles (midnight UTC) up to the first full 17:00 NY day, then 1h candles: no day is counted twice */
+function tvCombine(dl,hl){if(!hl.length)return dl;let B=tvB(hl[0].time,86400);if(B<hl[0].time)B+=86400;
+ return dl.filter(c=>tvB(c.time,86400)+86400<=B).concat(hl.filter(c=>c.time>=B))}
+const utcBar=(t,tf)=>{const d=new Date(t*1e3);return tf=='1M'?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3:tf=='1Y'?Date.UTC(d.getUTCFullYear(),0,1)/1e3:t-t%864e2-((d.getUTCDay()+6)%7)*864e2};
+/* the start of the candle that time t belongs to, on timeframe tf */
+const barOf=(t,tf,s)=>{tf=tf||S.tf;if(isTV(tf,s))return TVAG[tf]?tvB(t,TVAG[tf]):tvBar(t,tf);if(isAg(tf))return utcBar(t,tf);const g=TF[tf];return t-t%g};
+/* the start of the candle after the one that starts at b */
+function nextBar(b,tf,s){tf=tf||S.tf;if(!isBuilt(tf,s))return b+TF[tf];const st=isTV(tf,s)?3600:86400;let u=b+st;for(let i=0;i<20000&&barOf(u,tf,s)===b;i++)u+=st;return barOf(u,tf,s)}
+/* smaller candles (sorted, one per time) -> candles of timeframe tf */
+function aggB(a,tf,s){const o=[];a.forEach(c=>{const w=barOf(c.time,tf,s),l=o[o.length-1];
+ if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close;if(!c.ref)delete l.ref}else o.push(Object.assign({},c,{time:w}))});return o}
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
 const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar',SEK:'Swedish Krona',NOK:'Norwegian Krone',PLN:'Polish Zloty',MXN:'Mexican Peso',SGD:'Singapore Dollar',ZAR:'South African Rand',TRY:'Turkish Lira',HKD:'Hong Kong Dollar',CNH:'Chinese Yuan (offshore)',DKK:'Danish Krone',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',THB:'Thai Baht',XAU:'Gold',XAG:'Silver',XPD:'Palladium',XPT:'Platinum'};
 const CAT={};
@@ -582,8 +608,40 @@ const fdt=t=>{const d=new Date(t*1e3);return d.getUTCDate()+' '+MO[d.getUTCMonth
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 
 /* ===== CHART ===== */
-const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif'},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:30,minBarSpacing:1.2}});
-const ser=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false}),ts=chart.timeScale();
+const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif',fontSize:11},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},rightPriceScale:{scaleMargins:{top:.08,bottom:.06}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:3}});
+/* how many candles to show when a chart opens: about 7 pixels each, so candles stay thick enough to read */
+const vb=()=>Math.max(25,Math.min(120,Math.round(((cvEl.clientWidth||400)-62)/7)-6));
+/* ===== TRADINGVIEW STYLE CANDLES =====
+   The chart library draws candles with thick wicks and no gaps. Here the library's own candles are made invisible (they still
+   give the price line, price label and all the coordinates) and the candles are drawn again below (tvDraw) with 1 pixel wicks,
+   whole pixel bodies and a gap between candles, the way TradingView does it.
+   Open your site with ?candles=classic to go back to the library's own candles, and ?candles=tv to come back to this style. */
+const CUP='#089981',CDN='#F23645',CLR='rgba(0,0,0,0)';
+let TVC=true;try{const q=/[?&]candles=(classic|tv)/.exec(location.search);if(q)localStorage.setItem('dzfx.candles',q[1]);TVC=localStorage.getItem('dzfx.candles')!=='classic'}catch(e){}
+const CLASSIC={upColor:CUP,downColor:CDN,wickUpColor:CUP,wickDownColor:CDN,borderVisible:true,borderUpColor:CUP,borderDownColor:CDN,priceLineColor:''};
+const ser=chart.addCandlestickSeries(TVC?{upColor:CLR,downColor:CLR,wickUpColor:CLR,wickDownColor:CLR,borderVisible:false,priceLineColor:CUP}:CLASSIC),ts=chart.timeScale();
+let TVD=[];      // the candles on the chart, kept here so tvDraw can draw them
+if(TVC){const sd=ser.setData.bind(ser),up=ser.update.bind(ser),col=c=>{if(TVC&&c)ser.applyOptions({priceLineColor:c.close>=c.open?CUP:CDN})};
+ ser.setData=d=>{TVD=d.slice();sd(d);col(d[d.length-1])};
+ ser.update=x=>{up(x);const n=TVD.length;
+  if(n&&TVD[n-1].time==x.time)TVD[n-1]=x;else if(!n||x.time>TVD[n-1].time)TVD.push(x);
+  else{let lo=0,hi=n-1;while(lo<=hi){const m=lo+hi>>1;if(TVD[m].time<x.time)lo=m+1;else if(TVD[m].time>x.time)hi=m-1;else{TVD[m]=x;break}}}
+  col(x)}}
+function tvOff(){TVC=false;try{ser.applyOptions(CLASSIC)}catch(e){}}
+function tvDraw(t){if(!TVC)return;try{t.useBitmapCoordinateSpace(sc=>{
+ const g=sc.context,hr=sc.horizontalPixelRatio,vr=sc.verticalPixelRatio,n=TVD.length,r=ts.getVisibleLogicalRange();if(!n||!r)return;
+ const a=Math.max(0,Math.floor(r.from)-1),b=Math.min(n-1,Math.ceil(r.to)+1);if(b<a)return;
+ const xa=ts.logicalToCoordinate(a),xb=ts.logicalToCoordinate(a+1);if(xa==null||xb==null)return;
+ const sp=Math.abs(xb-xa)*hr,ww=sp<12?1:Math.max(1,Math.round(hr));
+ let bw=sp<3?1:Math.floor(sp*.72);if(sp>=4)bw=Math.min(bw,Math.floor(sp)-1);if((bw-ww)%2)bw-=1;bw=Math.max(bw,ww);
+ const Y=v=>{const y=ser.priceToCoordinate(v);return y==null?null:Math.round(y*vr)};
+ [CUP,CDN].forEach((col,pass)=>{g.fillStyle=col;
+  for(let i=a;i<=b;i++){const c=TVD[i];if(!c||(c.close>=c.open)!==(pass==0))continue;
+   const x=ts.logicalToCoordinate(i);if(x==null)continue;
+   const yh=Y(c.high),yl=Y(c.low),yo=Y(c.open),yc=Y(c.close);if(yh==null||yl==null||yo==null||yc==null)continue;
+   const cx=Math.round(x*hr),top=Math.min(yo,yc),bot=Math.max(yo,yc);
+   g.fillRect(cx-Math.floor(ww/2),yh,ww,Math.max(1,yl-yh));
+   g.fillRect(cx-Math.floor(bw/2),top,bw,Math.max(1,bot-top))}})})}catch(e){tvOff()}}
 
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
 
@@ -614,7 +672,7 @@ function vShift(dpx){const ph=H-ts.height(),a=ser.coordinateToPrice(0),b=ser.coo
 let TOL=7,pan=null,gl=null;const touches=new Set(),GAIN=1.4; // GAIN = how many times faster the chart moves than your finger
 new ResizeObserver(()=>{const r=devicePixelRatio||1;W=cvEl.clientWidth;H=cvEl.clientHeight;ov.width=W*r;ov.height=H*r;ctx.setTransform(r,0,0,r,0,0)}).observe(cvEl);
 const L_=()=>DR[S.sym]||[];
-const iv=()=>S.tf=='1W'?604800:TF[S.tf];
+const iv=()=>S.tf=='1W'?604800:S.tf=='1M'?2629800:S.tf=='1Y'?31557600:TF[S.tf];
 /* x pixel -> time; beyond the last candle (or before the first) the time is extrapolated, so shapes can be drawn in the empty space */
 const T=x=>{const n=N();if(!n||!D[n-1])return null;const t=ts.coordinateToTime(x);if(t!=null)return t;const lg=ts.coordinateToLogical(x);if(lg==null)return D[n-1].time;return Math.round(lg>=n-1?D[n-1].time+(lg-(n-1))*iv():D[0].time+lg*iv())};
 /* the chart library returns 0 for fractional bar positions outside the data, so interpolate between the two whole bars instead */
@@ -820,7 +878,7 @@ let sesK='',sesV=[];
 function sesCalc(){const n=N();if(!n||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.high+L.low+L.close;if(k==sesK)return sesV;sesK=k;return sesV=sesBuild(D,n,iv())}
 function sesDraw(){sesPaint(ctx,sesCalc(),D,i=>X(D[i].time),Y,W)}
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
- paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
+ paneViews:()=>[{zOrder:()=>'normal',renderer:()=>({draw:tvDraw})},{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
   try{if(SESON&&D.length)sesDraw();if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(D.length)drawPos();if(MSON&&D.length)msDraw();if(BOSON&&D.length)bosDraw();if(CONSON&&D.length)consDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
@@ -879,7 +937,7 @@ addEventListener('pointermove',e=>{
 /* the view can never leave the candles: at least 30% of the screen always shows data, so a flick or a small drag can no longer carry you into empty space */
 function clampR(a,b){const n=N();if(!n)return[a,b,0];const sp=Math.max(1,b-a),m=Math.min(sp*.3,n),hi=n-1-m;let hit=0;
  if(a>hi){a=hi;b=a+sp;hit=1}if(b<m){b=m;a=b-sp;hit=1}return[a,b,hit]}
-function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=clampR(pan.from-pan.dx*k,pan.to-pan.dx*k);ts.setVisibleLogicalRange({from:w[0],to:w[1]});const q=pan.dy-pan.ay;if(q){pan.ay=pan.dy;vShift(q)}}
+function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=clampR(pan.from-pan.dx*k,pan.to-pan.dx*k);ts.setVisibleLogicalRange({from:w[0],to:w[1]});if(!pan.vert&&Math.abs(pan.dy)>28&&Math.abs(pan.dy)>1.5*Math.abs(pan.dx))pan.vert=1;const q=pan.dy-pan.ay;if(pan.vert&&q){pan.ay=pan.dy;vShift(q)}}
  else if(gl){const now=performance.now(),dt=Math.min(50,now-gl.last),r=ts.getVisibleLogicalRange();gl.last=now;const f=Math.pow(.88,dt/16);gl.v*=f;gl.vy*=f;if(!r||(Math.abs(gl.v)<.05&&Math.abs(gl.vy)<.05)){gl=null;return}
   if(Math.abs(gl.v)>=.05){const k=GAIN*(r.to-r.from)/ts.width(),d=gl.v*dt*k,w=clampR(r.from-d,r.to-d);if(w[2])gl.v=0;ts.setVisibleLogicalRange({from:w[0],to:w[1]})}
   if(Math.abs(gl.vy)>=.05)vShift(gl.vy*dt)}}
@@ -892,7 +950,7 @@ function isLost(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan
  const a=Math.max(0,Math.ceil(r.from)),b=Math.min(n-1,Math.floor(r.to));if(b<a)return false;const st=Math.max(1,(b-a)>>4);
  for(let i=a;;i=Math.min(b,i+st)){const c=D[i];if(c){const y1=Y(c.high),y2=Y(c.low);if(y1!=null&&y2!=null&&y2>=0&&y1<=H)return false}if(i>=b)break}return true}
 function lostTick(){if(++lostF%6)return;if(isLost()){const t=performance.now();if(!lostT)lostT=t;else if(t-lostT>450){lostT=0;autoP()}}else lostT=0}
-addEventListener('pointerup',e=>{LK(0);touches.delete(e.pointerId);if(pan){const v=pan.on?pan.v:0,vy=pan.on?pan.vy:0;pan=null;if(Math.abs(v)>.5||Math.abs(vy)>.5)gl={v:v*.6,vy:vy*.6,last:performance.now()}}if(drag){drag=null;save();return}
+addEventListener('pointerup',e=>{LK(0);touches.delete(e.pointerId);if(pan){const v=pan.on?pan.v:0,vy=pan.on&&pan.vert?pan.vy:0;pan=null;if(Math.abs(v)>.5||Math.abs(vy)>.5)gl={v:v*.6,vy:vy*.6,last:performance.now()}}if(drag){drag=null;save();return}
  if(tmp&&tmp.dn){const p=P(e);if(Math.hypot(p.x-tmp.dn[0],p.y-tmp.dn[1])>8&&p.t!=null&&p.p!=null){snap();tmp.b={t:p.t,p:p.p};const d=tmp;delete d.dn;tmp=null;add(d);setTool(null);return}}
  if(down){const p=P(e);if(Math.hypot(p.x-down.x,p.y-down.y)<5)SEL=null;down=null}});
 addEventListener('pointercancel',e=>{LK(0);touches.delete(e.pointerId);pan=null;if(drag){drag=null;save()}});
@@ -996,7 +1054,7 @@ async function findAV(){
    Everything is built from 1-minute candles. The playhead moves through them; inside each minute the price follows
    open > low/high > high/low > close, so stop loss and take profit are decided in the order price really travelled. */
 let M=[],mi=0,HT=[],CUT=0,cur=null,LS=null,vi=0,PX=0,lastPx=null,SLT=0,silent=0,mDone=0,mBusy=0,ready_=0,playing=true,speed=S.sp||15,lastF=0,lastSave=0,lastLoc=0,waitOn=0,moreAt=0,moreFail=0,errN=0,EDGE=0;
-const gr=()=>TF[S.tf],bk=t=>t-t%gr();
+const gr=()=>FG(S.tf,S.sym),bk=t=>barOf(t,S.tf,S.sym);   // gr: size of the candles that are downloaded;  bk: the candle (of the chosen timeframe) a time belongs to
 const PATH=c=>c.close>=c.open?[c.open,c.low,c.high,c.close]:[c.open,c.high,c.low,c.close];
 const noise=(t,k)=>{const x=Math.sin(t*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2-1};
 function pathAt(c,f){const p=PATH(c),s=f*3,i=Math.min(2,Math.floor(s)),u=s-i;let v=p[i]+(p[i+1]-p[i])*u;
@@ -1048,8 +1106,8 @@ async function olderD(sym,from,to){
   const o=prev==null?v:prev;prev=v;
   out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
  return out}
-async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut;if(HTC[key])return{ht:HTC[key],cut};
- const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=g<=300?cap:Math.min(want,cap,45000*g/864e2),min=cut-days*864e2;   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
+async function loadHT(g,sym,cutX,dd){const cut=cutX||Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut+'|'+(dd||0);if(HTC[key])return{ht:HTC[key],cut};
+ const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=dd||(g<=300?cap:Math.min(want,cap,45000*g/864e2)),min=cut-days*864e2;   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
  let out=[],end=cut-1;
  for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil((end-min)/g)+2);if(count<2)break;
   let r;try{r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
@@ -1058,27 +1116,42 @@ async function loadHT(g,sym){const cut=Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|
  let ht=uniq(out),whole=true;
  if(g===86400&&ht.length&&ht[0].time-min>14*864e2){try{const o=await olderD(sym,min,ht[0].time);if(o.length)ht=uniq(o.concat(ht))}catch(e){whole=false;toast('Older daily history is unavailable right now')}}
  if(whole)HTC[key]=ht;return{ht,cut}}
+/* The old candles (before the replay starts) of any timeframe. 2h/4h/8h/1D/1W/1M/1Y are built from 1h or daily candles, exactly like the main chart;
+   the last old candle may be unfinished: the replay carries on filling it, so no candle ever contains the future. */
+async function loadHTf(tf,sym){
+ if(!isBuilt(tf,sym))return loadHT(TF[tf],sym);
+ const tv=isTV(tf,sym),st=tv?3600:86400,cut=Math.ceil(M[0].time/st)*st,want=HMON()*30.5;let raw;
+ if(tv&&TVAG[tf])raw=(await loadHT(3600,sym,cut,Math.min(want,3700))).ht;
+ else{const dd=tf=='1Y'||tf=='1M'?9500:tf=='1W'?Math.min(3650,Math.max(730,want)):0;
+  raw=(await loadHT(86400,sym,cut,dd)).ht;
+  if(tv)try{raw=tvCombine(raw,(await loadHT(3600,sym,cut,420)).ht)}catch(e){}}   // 1D+: the recent part comes from 1h candles cut at 17:00 New York
+ return{ht:aggB(raw,tf,sym),cut}}
+/* real candles of a built timeframe, put together from the downloaded 1h (or daily) candles; only candles that are completely inside the downloaded range */
+function natB(c,sym){const tf=S.tf,o={},out={};
+ Object.keys(c.map).map(Number).sort((x,y)=>x-y).forEach(t=>{const x=c.map[t],w=barOf(t,tf,sym),l=o[w];
+  if(l){l.high=Math.max(l.high,x.high);l.low=Math.min(l.low,x.low);l.close=x.close}else o[w]={time:w,open:x.open,high:x.high,low:x.low,close:x.close}});
+ Object.keys(o).forEach(k=>{const w=+k;if(w>=c.from&&nextBar(w,tf,sym)<=c.to)out[w]=o[w]});return out}
 /* The real candles of this timeframe for the replayed period. When a candle finishes in the replay it is swapped for the
    real one, so every finished candle is exactly what the real chart shows (even if a 1-minute candle was missing). */
 let NAT={};
 const NATC={};   // real candles of every timeframe already downloaded: switching back is instant, and only new candles are fetched
 async function loadNat(sym,g,from,to){if(g<=60){if(g===gr())NAT={};return}
- const f0=Math.floor(from/g)*g,k=sym+'|'+g;let c=NATC[k];if(!c||c.from>f0)c=NATC[k]={from:f0,to:0,map:{}};
- if(g===gr())NAT=c.map;let s0=c.to>f0?c.to:f0;
+ const f0=Math.floor(from/g)*g,k=sym+'|'+g;let c=NATC[k];if(!c||c.from>f0||(c.to&&c.to<f0))c=NATC[k]={from:f0,to:0,map:{}};
+ const nset=()=>{if(g===gr())NAT=isBuilt(S.tf,sym)?natB(c,sym):c.map};nset();let s0=c.to>f0?c.to:f0;
  if(c.to&&c.to+g>to)return;   // nothing new can have finished since the last download
- for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
-  const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(x=>{if(x.time+g<=fin){c.map[x.time]=x;if(x.time+g>c.to)c.to=x.time+g}});if(a.length<5000)break;s0=a[a.length-1].time+g}}
+ try{for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
+  const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(x=>{if(x.time+g<=fin){c.map[x.time]=x;if(x.time+g>c.to)c.to=x.time+g}});if(a.length<5000)break;s0=a[a.length-1].time+g}}finally{nset()}}
 /* after a session loads, the other timeframes are downloaded quietly in the background (nearest first), so switching shows the chart straight away */
 let pfT=0;
 function prefetch(){const me=++pfT,tk=tok,sym=S.sym;if(!M.length)return;
  (async()=>{await wait(1500);const ks=Object.keys(TF),ci=ks.indexOf(S.tf);
-  for(const k of ks.map((x,i)=>[x,Math.abs(i-ci)]).sort((x,y)=>x[1]-y[1]).map(x=>x[0])){const g=TF[k];
-   if(me!=pfT||tk!=tok||sym!=S.sym)return;if(g===gr())continue;
+  for(const k of ks.map((x,i)=>[x,Math.abs(i-ci)]).sort((x,y)=>x[1]-y[1]).map(x=>x[0])){const g=FG(k,sym);
+   if(me!=pfT||tk!=tok||sym!=S.sym)return;if(k===S.tf||k=='1M'||k=='1Y')continue;
    while(mBusy&&me==pfT)await wait(500);
-   try{await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60)])}catch(e){}
+   try{await Promise.all([loadHTf(k,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60)])}catch(e){}
    await wait(500)}})()}
 function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else{if(x&&NAT[x.time])Object.assign(x,NAT[x.time]);D.push({time:b,open:o,high:h,low:l,close:c})}}
-function rebuildD(){D=HT.slice();LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
+function rebuildD(){D=HT.slice();if(D.length)D[D.length-1]=Object.assign({},D[D.length-1]);LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
 function unlive(){if(!LS)return;if(LS.base)Object.assign(D[D.length-1],LS.base);else D.pop();LS=null}
 function liveApply(){if(!cur||bk(cur.t)<CUT)return;const b=bk(cur.t),x=D[D.length-1];
@@ -1087,7 +1160,7 @@ function liveApply(){if(!cur||bk(cur.t)<CUT)return;const b=bk(cur.t),x=D[D.lengt
 function sync(){if(!D.length)return;let k=D.length-1;while(k>0&&D[k-1].time>=SLT)k--;
  try{if(D[k].time<SLT)throw 0;for(;k<D.length;k++)ser.update(D[k])}catch(e){ser.setData(D)}   // if the chart ever disagrees with the data, redraw it from scratch instead of freezing
  SLT=D[D.length-1].time}
-function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length-120,to:D.length+30})}
+function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length-vb(),to:D.length+6})}
 function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi=0;LS=null;
  const c=M[mi];if(c&&simT>c.time){silent=1;walkMinute(c,Math.min(.999,(simT-c.time)/60));silent=0}
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
@@ -1097,7 +1170,7 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;more
   if(!m||!m.length)throw{message:'nodata'};SKIP=0;
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
-  let g,h;do{g=gr();[h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return false;HT=h.ht;CUT=h.cut}while(g!==gr());   // timeframe changed while loading: load that one instead
+  let tf,g,h;do{tf=S.tf;g=gr();[h]=await Promise.all([loadHTf(tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return false;HT=h.ht;CUT=h.cut}while(tf!==S.tf);   // timeframe changed while loading: load that one instead
   rebuild();ready_=1;loading=0;setLd('');persist();prefetch();return true}
  catch(e){if(my!=tok)return false;
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
@@ -1214,14 +1287,14 @@ const tfUI=()=>{ mbl();$$('[data-tf]').forEach(b=>b.classList.toggle('on',b.data
 const spUI=()=>$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==speed));
 function mbl(){const e=$('#m2s span');if(e)e.textContent=S.sym+' '+S.tf;const f=$('#fsT span');if(f)f.textContent=S.tf}
 const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;mbl()};
-function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
+function theme(){const L=S.theme=='light',g=L?'#f0f3fa':'#1b1f2b',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
  $$('#bTh i,#m2t i').forEach(i=>i.className='ph ph-'+(L?'sun':'moon'))}
 async function setTf(t){if(t==S.tf)return;const old=S.tf;S.tf=t;tfUI();persist();
  if(loading||!M.length)return;      // a session is still loading: it picks up the new timeframe by itself
  const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading '+t+'…')},250);
  try{await online(8e3);if(my!=tok)return;const g=gr();
-  const [h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
+  const [h]=await Promise.all([loadHTf(S.tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
   HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch()}
  catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;setLd('');toast('Couldn’t load '+t+' history')}}
  finally{clearTimeout(lt)}}
@@ -1246,7 +1319,7 @@ $('#sli').oninput=e=>{S.slp=Math.max(0,+e.target.value||0);persist()};$('#tpi').
 $('#sli').value=S.slp;$('#tpi').value=S.tpp;
 $('#call').onclick=()=>{if(POS.length)closeAll('Closed')};
 $('#pp').onclick=()=>{playing=!playing;pBtn()};
-$('#nx').onclick=()=>{if(!ready_)return;const g=gr();simT=(Math.floor(simT/g)+1)*g;stepSim();ui()};
+$('#nx').onclick=()=>{if(!ready_)return;const g=TF[S.tf];simT=isBuilt(S.tf,S.sym)?nextBar(barOf(simT,S.tf,S.sym),S.tf,S.sym):(Math.floor(simT/g)+1)*g;stepSim();ui()};
 $('#spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=S.sp=+b.dataset.s;spUI();persist()};
 $('#bBack').onclick=()=>{persist();(cloud?cloud.flush():Promise.resolve()).then(()=>{location.href='../'})};
 $('#bTh').onclick=$('#m2t').onclick=()=>{S.theme=S.theme=='light'?'dark':'light';persist();theme()};
@@ -1327,7 +1400,7 @@ $('#clk').onclick=sop;$('#x2').onclick=scl;$('#mask2').onclick=e=>{if(e.target.i
   if(loading||!M.length||gr()<=300){toast('Data window: '+label+note);return}
   const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading history…')},250);
   try{await online(8e3);if(my!=tok)return;const g=gr();
-   const [h]=await Promise.all([loadHT(g,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
+   const [h]=await Promise.all([loadHTf(S.tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
    HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch();
    if(D.length){ts.setVisibleLogicalRange({from:0,to:D.length+30});toast('Data window: '+label+' · '+D.length.toLocaleString()+' candles from '+new Date(D[0].time*1e3).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})+note+(D[0].time-(CUT-Math.min(m*30.5,3700,45000*gr()/864e2)*864e2)>30*864e2?' · the data feed has nothing older for '+S.tf:''))}}
   catch(e){if(my==tok){ready_=1;setLd('');toast('Couldn’t reload history')}}
