@@ -607,6 +607,17 @@ const usd=n=>(n<0?'-$':'$')+fm(Math.abs(n)),sg=n=>(n<0?'-$':'+$')+fm(Math.abs(n)
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],z2=n=>String(n).padStart(2,'0');
 const fdt=t=>{const d=new Date(t*1e3);return d.getUTCDate()+' '+MO[d.getUTCMonth()]+' · '+z2(d.getUTCHours())+':'+z2(d.getUTCMinutes())};
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
+/* Older daily history (before Deriv's own candles start) is one reference rate per day, so it has no wicks and looks like bare sticks.
+   Each of those candles gets ESTIMATED wicks, sized like the real wicks of this pair (scaled to the local daily movement) and fixed per day,
+   so the chart looks the same on every load. Real Deriv candles are never changed. Set EST_WICKS to false to see the raw reference rates. */
+const EST_WICKS=true;
+function wk(a){if(!EST_WICKS||!a.length||!a.some(c=>c.ref))return a;
+ let bu=0,bd=0,bb=0,n=0;for(let i=a.length-1;i>=0&&n<600;i--){const c=a[i];if(c.ref)continue;bu+=c.high-Math.max(c.open,c.close);bd+=Math.min(c.open,c.close)-c.low;bb+=Math.abs(c.close-c.open);n++}
+ if(n<30||!(bb>0))return a;const ru=Math.max(0,bu/bb),rd=Math.max(0,bd/bb),P=[0],K=[0];
+ a.forEach(c=>{P.push(P[P.length-1]+(c.ref?Math.abs(c.close-c.open):0));K.push(K[K.length-1]+(c.ref?1:0))});
+ return a.map((c,i)=>{if(!c.ref||c.est)return c;const l=Math.max(0,i-10),h=Math.min(a.length,i+11),m=(P[h]-P[l])/Math.max(1,K[h]-K[l]);
+  const r=k=>{const x=Math.sin(c.time*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2};
+  return Object.assign({},c,{high:Math.max(c.open,c.close)+ru*m*r(1),low:Math.min(c.open,c.close)-rd*m*r(2),est:1})})}
 
 /* ===== CHART ===== */
 const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif',fontSize:11},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},rightPriceScale:{scaleMargins:{top:.08,bottom:.06}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:3}});
@@ -1104,6 +1115,7 @@ async function getM(sym,s,my){let miss=0;
   s+=6*3600;SKIP=1}                                                    // data really is missing: creep past it in small steps, never by days
  return null}
 const HTC={};
+const HRW={};   // sym|g -> candles downloaded in the background up to the live edge; they serve any replay start date
 /* Old candles (before the replay starts) use the same depth per timeframe as the real chart:
    1m 5 days, 3m 14, 5m 30, up to 30m 90, hourly/4h 1 year, daily limited by the chart's "months" setting (default 6). */
 const HMON=()=>{try{const m=+window.CLOUD.data.s.months;if(m>0)return m}catch(e){}try{const m=+lsg('s',{}).months;if(m>0)return m}catch(e){}return 6};
@@ -1125,14 +1137,15 @@ async function olderD(sym,from,to){
   out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
  return out}
 async function loadHT(g,sym,cutX,dd){const cut=cutX||Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut+'|'+(dd||0);if(HTC[key])return{ht:HTC[key],cut};
- const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=dd||(g<=300?cap:Math.min(want,cap,45000*g/864e2)),min=cut-days*864e2;   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
+ const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=dd||(g<=300?cap:Math.min(want,cap,45000*g/864e2)),min=cut-days*864e2;
+ const hw=HRW[sym+'|'+g];if(hw&&hw.from<=min&&hw.to>=cut){const ht=hw.c.filter(x=>x.time<cut&&x.time>=min);if(ht.length){HTC[key]=ht;return{ht,cut}}}   // already downloaded in the background: no waiting   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
  let out=[],end=cut-1;
  for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil((end-min)/g)+2);if(count<2)break;
   let r;try{r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(toC).filter(x=>x.time<cut);
   if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=min)break;end=c[0].time-1}
  let ht=uniq(out),whole=true;
- if(g===86400&&ht.length&&ht[0].time-min>14*864e2){try{const o=await olderD(sym,min,ht[0].time);if(o.length)ht=uniq(o.concat(ht))}catch(e){whole=false;toast('Older daily history is unavailable right now')}}
+ if(g===86400&&ht.length&&ht[0].time-min>14*864e2){try{const o=await olderD(sym,min,ht[0].time);if(o.length)ht=wk(uniq(o.concat(ht)))}catch(e){whole=false;toast('Older daily history is unavailable right now')}}
  if(whole)HTC[key]=ht;return{ht,cut}}
 /* The old candles (before the replay starts) of any timeframe. 2h/4h/8h/1D/1W/1M/1Y are built from 1h or daily candles, exactly like the main chart;
    the last old candle may be unfinished: the replay carries on filling it, so no candle ever contains the future. */
@@ -1168,6 +1181,34 @@ function prefetch(){const me=++pfT,tk=tok,sym=S.sym;if(!M.length)return;
    while(mBusy&&me==pfT)await wait(500);
    try{await Promise.all([loadHTf(k,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60)])}catch(e){}
    await wait(500)}})()}
+/* ===== BACKGROUND CANDLE LOADER =====
+   Once the first chart is ready, the old candles of every pair in your watchlists are downloaded for every timeframe, several at a time, so opening a
+   pair or switching timeframe does not wait for Deriv. It pauses while you are loading a chart yourself and backs off when Deriv says "slow down". */
+const PF={done:new Set(),fail:{},run:0,N:6};
+async function pfH(sym,g,days){const now=Date.now()/1e3,min=now-days*864e2;let out=[],end='latest';
+ for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil(((typeof end=='number'?end:now)-min)/g)+2);if(count<2)break;
+  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4);
+  const c=(r.candles||[]).map(toC);if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=min)break;end=c[0].time-1}
+ let ht=uniq(out).filter(x=>x.time+g<=now);
+ if(g===86400&&ht.length&&ht[0].time-min>14*864e2){const o=await olderD(sym,min,ht[0].time);if(o.length)ht=wk(uniq(o.concat(ht)))}
+ if(ht.length)HRW[sym+'|'+g]={c:ht,from:min,to:now}}
+function pfTasks(){const want=HMON()*30.5,cur=S.sym,now=Date.now(),out=[],a=[cur];
+ try{(lsg('ptwl',null)||[]).forEach(x=>a.push(x))}catch(e){}try{(mainS.wl||[]).forEach(x=>a.push(x))}catch(e){}
+ a.filter((x,i)=>CAT[x]&&!CAT[x].idx&&a.indexOf(x)==i).forEach(sym=>{
+  [[3600,Math.max(Math.min(want,3700),420)],[86400,9500],[60,5],[180,14],[300,30],[600,90],[900,90],[1800,90]].forEach(([g,d])=>{const k=sym+'|'+g+'|'+Math.ceil(d);
+   if(!PF.done.has(k)&&!(PF.fail[k]>now-6e4))out.push({sym,g,d,k})})});
+ return out}
+async function pfGo(){if(PF.run)return;PF.run=1;
+ try{for(let round=0;round<40;round++){const q=pfTasks();if(!q.length)break;let i=0;
+   const work=async()=>{while(i<q.length){const t=q[i++];
+     for(let n=0;n<3;n++){
+      while(ok&&(loading||mBusy))await wait(200);
+      if(!ok){await online(3e4);if(!ok)return}
+      try{await pfH(t.sym,t.g,t.d);PF.done.add(t.k);break}
+      catch(e){await wait(/rate/i.test((e&&(e.code||'')+(e&&e.message||'')))?3e3*(n+1):600*(n+1));if(n==2)PF.fail[t.k]=Date.now()}}}};
+   await Promise.all(Array.from({length:PF.N},work))}}
+ catch(e){}finally{PF.run=0}}
+setInterval(()=>{if(ok&&!PF.run&&ready_&&!document.hidden)pfGo()},1e4);
 function foldC(t,o,h,l,c){const b=bk(t),x=D[D.length-1];if(x&&x.time==b){x.high=Math.max(x.high,h);x.low=Math.min(x.low,l);x.close=c}else{if(x&&NAT[x.time])Object.assign(x,NAT[x.time]);D.push({time:b,open:o,high:h,low:l,close:c})}}
 function rebuildD(){D=HT.slice();if(D.length)D[D.length-1]=Object.assign({},D[D.length-1]);LS=null;for(let k=0;k<mi;k++){const c=M[k];if(c.time>=CUT)foldC(c.time,c.open,c.high,c.low,c.close)}}
 /* the minute in progress is drawn on top of the finished candles, and removed again before the next update */
@@ -1189,7 +1230,7 @@ async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;more
   if(m[m.length-1].time<t0)t0=m[m.length-1].time;      // saved time is past the end of the data: stay on the last candle (never jump to another date with trades still open)
   M=m;mDone=0;simT=t0;mi=M.findIndex(c=>c.time+60>t0);if(mi<0)throw{message:'nodata'};
   let tf,g,h;do{tf=S.tf;g=gr();[h]=await Promise.all([loadHTf(tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return false;HT=h.ht;CUT=h.cut}while(tf!==S.tf);   // timeframe changed while loading: load that one instead
-  rebuild();ready_=1;loading=0;setLd('');persist();prefetch();return true}
+  rebuild();ready_=1;loading=0;setLd('');persist();prefetch();setTimeout(pfGo,800);return true}
  catch(e){if(my!=tok)return false;
   if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
   loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
