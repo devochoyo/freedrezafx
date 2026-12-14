@@ -7,6 +7,13 @@ const LEGS=['EURUSD','GBPUSD','AUDUSD','NZDUSD','USDJPY','USDCHF','USDCAD'];
 const ORDER=['EUR','GBP','AUD','NZD','USD','CAD','CHF','JPY'];   // market quoting order
 const G=300,DAY=288,SHORT=48,KEY='dzfx.cs';                    // 5-minute candles: 24h and 4h of trading
 const ENTER=2,KEEP=1.5,BEAT=.75,MAX=6,PER=3;                  // stability rules (score points)
+/* Deriv sends only a short stretch per request (about a day), so ask with a start time and page back until there is enough. */
+async function history(req,sym,g,need){let out=[],end=Math.floor(Date.now()/1e3);
+ for(let i=0;i<40&&out.length<need;i++){
+  const r=await req({ticks_history:'frx'+sym,style:'candles',granularity:g,start:end-Math.max(Math.ceil(need*g*1.6),345600),end:i?end:'latest',count:5000});
+  const c=(r.candles||[]).filter(x=>!out.length||+x.epoch<+out[0].epoch);
+  if(c.length){out=c.concat(out);end=+c[0].epoch-1}else end-=86400}   // empty stretch: weekend or holiday
+ return out}
 /* series: {pair:[{epoch,close}]}. Only closed candles that all 7 pairs share are used. */
 function compute(series,now){
  const maps=LEGS.map(p=>new Map((series[p]||[]).filter(c=>+c.epoch+G<=now&&+c.close>0).map(c=>[+c.epoch,+c.close])));
@@ -43,6 +50,6 @@ async function update(get){
    try{localStorage.setItem(KEY,JSON.stringify({pairs,at}))}catch(e){}}
   else{const s=load();pairs=s.pairs||pairs}}
  return Object.assign(res,{pairs,pairsAt:at})}
-const api={NAMES,LEGS,compute,pairsOf,select,update,load,G};
+const api={history,NAMES,LEGS,compute,pairsOf,select,update,load,G};
 if(typeof module!=='undefined')module.exports=api;else root.CSTR=api;
 })(this);
