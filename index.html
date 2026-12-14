@@ -53,7 +53,10 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 .wi{position:relative;display:grid;grid-template-columns:1fr auto;row-gap:3px;padding:9px 8px;border:1px solid transparent;border-radius:8px;cursor:pointer}
 .wi b{font-size:15px}.wi .p{text-align:right;font-weight:700;font-size:15px}.wi .c{text-align:right}
 .wi.sel{border-color:var(--tx)}
-.wi .rm{position:absolute;right:4px;top:4px;display:none;color:var(--mu)}.wi:hover .rm{display:block}
+.wi{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wi .rm{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:none;width:34px;height:34px;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--bd);background:var(--pn);color:var(--dn);font-size:18px}.wi.del .rm{display:flex}
+.wg{display:flex;align-items:center;gap:6px;padding:9px 6px;margin-top:4px;cursor:pointer;color:var(--mu);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--bd);-webkit-user-select:none;user-select:none}
+.wg i{font-size:14px;transition:transform .15s}.wg.shut i{transform:rotate(-90deg)}.wg .n{margin-left:auto;font-weight:400}
 #bot{grid-column:2/4;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;border-top:1px solid var(--bd);color:var(--mu)}
 .pane{display:none;position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,94vw);max-height:80vh;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:16px}
 body.t-tr #tr,body.t-st #st,body.t-ck #ck{display:block}
@@ -992,8 +995,15 @@ function resolve(c){let ch=0;L_().forEach(d=>{if(d.sl==null)return;const L=d.k==
    toast(`${d.k.toUpperCase()} ${d.st} (${sl?'SL':'TP'} hit)`)}}});if(ch)save()}
 /* ===== UI ===== */
 const Cr=(s)=>s;
-function rWL(){const ss=SESP,L=wlSyms();wlCap(L);$('#wlist').innerHTML=L.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
- return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${ss?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button>`}</div>`}).join('')}
+/* two groups in the watchlist: Forex and Currency index. Tap a group name to open or fold it (Forex starts open, Currency index starts folded) */
+let WG=ls.g('wg',{}),rmShow='';
+const wgOpen=k=>WG[k]==null?k=='fx':!!WG[k];
+function wlRow(s,ss){const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
+ return `<div class="wi${s==S.sym?' sel':''}${s==rmShow?' del':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${ss?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-trash"></i></button>`}</div>`}
+function rWL(){const ss=SESP,L=wlSyms();wlCap(L);
+ const G=[['fx','Forex',L.filter(s=>!CAT[s].idx)],['ix','Currency index',L.filter(s=>CAT[s].idx)]];
+ $('#wlist').innerHTML=G.filter(g=>g[2].length).map(g=>{const open=wgOpen(g[0]);
+  return `<div class="wg${open?'':' shut'}" data-g="${g[0]}"><i class="ph ph-caret-down"></i><span>${g[1]}</span><span class="n">${g[2].length}</span></div>`+(open?g[2].map(s=>wlRow(s,ss)).join(''):'')}).join('')}
 function setSym(s){PV=null;UM=0;S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
 function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));$('#tfd span').textContent=$('#fsT span').textContent=t;load()}
 $('#tfs').innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');
@@ -1008,7 +1018,20 @@ $('#wlSes').classList.toggle('on',!!SESP);
 let sesPk='';const sesKey=()=>{try{const r=sesPairs();return r.k+(r.next?'*':'')}catch(e){return''}};
 $('#wlSes').onclick=()=>{SESP=SESP?0:1;ls.s('sesp',SESP);$('#wlSes').classList.toggle('on',!!SESP);sesPk=SESP?sesKey():'';toast(SESP?'Session pairs on':'Session pairs off');rWL();wlr()};
 setInterval(()=>{if(!SESP)return;const k=sesKey();if(k!==sesPk){sesPk=k;rWL();wlr()}},3e4);
-$('#wlist').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){S.wl=S.wl.filter(s=>s!=r.dataset.rm);save();rWL();return}const w=e.target.closest('[data-s]');if(w)setSym(w.dataset.s)};
+/* long press on a pair shows its delete icon, tap the icon to remove the pair */
+let lpT=0,lpX=0,lpY=0,lpDone=0;
+const lpStop=()=>{clearTimeout(lpT);lpT=0};
+$('#wlist').addEventListener('pointerdown',e=>{lpStop();lpDone=0;const w=e.target.closest('.wi');if(!w||e.target.closest('.rm')||SESP)return;lpX=e.clientX;lpY=e.clientY;
+ lpT=setTimeout(()=>{lpT=0;lpDone=1;rmShow=w.dataset.s;rWL()},500)});
+$('#wlist').addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)lpStop()});
+['pointerup','pointercancel','pointerleave'].forEach(n=>$('#wlist').addEventListener(n,lpStop));
+$('#wlist').addEventListener('contextmenu',e=>e.preventDefault());
+$('#wlist').onclick=e=>{
+ const r=e.target.closest('[data-rm]');if(r){S.wl=S.wl.filter(s=>s!=r.dataset.rm);rmShow='';save();rWL();return}
+ if(lpDone){lpDone=0;return}
+ const g=e.target.closest('[data-g]');if(g){WG[g.dataset.g]=!wgOpen(g.dataset.g);ls.s('wg',WG);rmShow='';rWL();return}
+ if(rmShow){rmShow='';rWL();return}
+ const w=e.target.closest('[data-s]');if(w)setSym(w.dataset.s)};
 function tab(t){['wl','ch','tr','st','ck'].forEach(x=>document.body.classList.remove('t-'+x));document.body.classList.add('t-'+t);
  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='tr')rTR();if(t=='ck')rCK()}
 $$('[data-t]').forEach(b=>b.onclick=()=>tab(b.dataset.t));
