@@ -91,7 +91,7 @@ body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-top:1px solid var(--bd);padding:0 6px;overflow-x:auto;justify-content:flex-start}
 #bot{display:none}
 #nav{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--bd);background:var(--bg);z-index:30}
-#nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--mu)}
+#nav button,#nav a{text-decoration:none;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--mu)}
 #nav button.on{color:var(--ac)}#nav i{font-size:22px}#nav .ci{width:22px;height:22px;display:block}
 #wl,.pane{position:fixed;inset:0 0 calc(56px + env(safe-area-inset-bottom)) 0;z-index:20;transform:none;width:auto;max-height:none;border-radius:0;border:0;background:var(--bg)}
 #wl{display:none}body.t-wl #wl{display:block}
@@ -268,7 +268,7 @@ body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-r
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
  </main>
  <div id="mb"><button class="b" id="mbS"></button><button class="b" id="mbD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="mbR" aria-label="Bar Replay"><i class="ph ph-rewind-circle"></i></button><button class="b" id="mbP" aria-label="Paper Trade"><i class="ph ph-flask"></i></button><button class="b" id="mbG" aria-label="Multi-layout"><i class="ph ph-squares-four"></i></button><button class="b" id="mbM" aria-label="Menu"><i class="ph ph-list"></i></button></div>
- <aside id="wl"><div class="ph-h"><span>My Watchlist</span><span class="wlb"><button class="b" id="wlSes" aria-label="Show only the pairs for the current session" title="Session pairs: show only the pairs for the session you are in"><i class="ph ph-timer"></i></button><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></span></div><div id="wlCap"></div><div id="wlist"></div></aside>
+ <aside id="wl"><div class="ph-h"><span id="wlT">Strength Watchlist</span><span class="wlb"><a class="b" href="currency-strength.html" aria-label="Currency Strength" title="Currency Strength"><i class="ph ph-chart-bar-horizontal"></i></a><button class="b" id="wlSes" aria-label="Switch between Strength pairs and My list" title="Strength pairs / My list"><i class="ph ph-list-star"></i></button><button class="b" id="wlAdd" aria-label="Add symbol"><i class="ph ph-plus"></i></button></span></div><div id="wlCap"></div><div id="wlist"></div></aside>
  <footer id="bot"><span id="clock"></span></footer>
 </div>
 <span id="tfs" role="menu"></span>
@@ -276,6 +276,7 @@ body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-r
 <nav id="nav">
  <button data-t="wl"><i class="ph ph-list-bullets"></i>Watchlist</button>
  <button data-t="ch"><svg class="ci" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 14v3M17 6v3M17 18v3"/><rect x="4.5" y="6" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1"/></svg>Chart</button>
+ <a href="currency-strength.html"><i class="ph ph-chart-bar-horizontal"></i>Strength</a>
  <button data-t="ck"><i class="ph ph-list-checks"></i>Checklist</button>
  <button data-t="st"><i class="ph ph-gear"></i>Settings</button>
 </nav>
@@ -312,6 +313,7 @@ body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-r
  <button class="gbtn" id="aGg" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
 </div></div>
 <script src="currency-index.js"></script>
+<script src="currency-strength.js"></script>
 <script>
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{if(JSON.parse(localStorage.getItem('dzfx.s')).theme=='light')document.body.classList.add('light')}catch(e){}
@@ -360,6 +362,7 @@ const DEF={sym:'EURUSD',tf:'4h',theme:'dark',wl:['EURUSD','GBPUSD','USDJPY','AUD
 let S=Object.assign({},DEF,{wl:DEF.wl.slice()},ls.g('s',{}));
 let DR=ls.g('dr',{}),TR=ls.g('tr',[]);
 if(cloud){const c=cloud.data||{};if(c.s)Object.assign(S,c.s);if(c.dr)DR=c.dr;if(c.tr)TR=c.tr}   // what is saved in the cloud wins
+const HS=(location.hash.match(/sym=([A-Z]{6})/)||[])[1];if(HS&&CAT[HS])S.sym=HS;
 if(!CAT[S.sym])S.sym='EURUSD';if(!Array.isArray(S.wl))S.wl=DEF.wl.slice();S.wl=S.wl.filter(s=>CAT[s]);
 /* only these settings follow you between devices (the pair and timeframe you are looking at stay per device) */
 const cloudS=()=>({theme:S.theme,wl:S.wl,months:S.months});
@@ -619,6 +622,7 @@ const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFa
 const ser=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#f6465d',wickUpColor:'#26a69a',wickDownColor:'#f6465d',borderVisible:false}),ts=chart.timeScale();
 function theme(){const L=S.theme=='light',g=L?'#e8ebf2':'#1e2330',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
+ try{localStorage.setItem('dzfx.th',S.theme);localStorage.setItem('dzfx.app',S.app||'')}catch(e){}
  $('#bTh i').className='ph ph-'+(L?'sun':'moon')}
 const N=()=>R.on?Math.min(R.i+1,D.length):D.length;
 function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1;if(D[m].time<=t){r=m;lo=m+1}else hi=m-1}return r}
@@ -789,7 +793,7 @@ function conDetect(D,n,g){
   for(let m=p.b+1;ok&&m<q.a;m++)if(D[m].close>hi+tol||D[m].close<lo-tol)ok=false;
   if(ok){out.splice(k-1,2,{a:p.a,b:q.b,hi,lo})}else k++}
  out.forEach(b=>b.act=b.b==n-1);return out}
-let CONON=ls.g('con',0),conK='',conV=[],SESON=ls.g('ses',0),SESP=ls.g('sesp',0);
+let CONON=ls.g('con',0),conK='',conV=[],SESON=ls.g('ses',0),WLM=ls.g('wlm',0);
 function conCalc(){const n=N();if(n<40||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.close+L.high+L.low;if(k==conK)return conV;conK=k;return conV=conDetect(D,n,iv())}
 function conDraw(){const v=conCalc();if(!v.length)return;ctx.save();ctx.font='600 10px Inter,system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';
  v.forEach(b=>{const xa=X(D[b.a].time),xb=X(D[b.b].time),y1=Y(b.hi),y2=Y(b.lo);if(xa==null||xb==null||y1==null||y2==null)return;
@@ -883,17 +887,16 @@ function sesPaint(c,v,A,xi,yf,W){if(!v||!v.length)return;c.save();c.font='600 10
 let sesK='',sesV=[];
 function sesCalc(){const n=N();if(!n||!D[n-1])return[];const L=D[n-1],k=S.sym+S.tf+n+L.time+L.high+L.low+L.close;if(k==sesK)return sesV;sesK=k;return sesV=sesBuild(D,n,iv())}
 function sesDraw(){sesPaint(ctx,sesCalc(),D,i=>X(D[i].time),Y,W)}
-/* ===== PAIRS FOR THE SESSION YOU ARE IN (the timer button on the watchlist) =====
-   Your own lists from your trading plan. London + New York open together = the overlap list. Outside every session, the next session to open is shown. */
-const SES_PAIRS={'Asia':['USDJPY','AUDJPY','NZDJPY','AUDUSD'],'London':['EURUSD','GBPUSD','EURJPY','GBPJPY'],'New York':['EURUSD','USDJPY','USDCHF','XAUUSD'],'London / New York':['EURUSD','GBPUSD','USDCAD','XAUUSD']};
-function sesPairs(){const t=Math.floor(Date.now()/1e3),on={},day=(tt,q)=>{const x=new Date((tt+sesOff(tt,q.z))*1e3);return[x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate(),x.getUTCDay()]};
- SES.forEach(q=>{const[y,m,d,wd]=day(t,q);if(wd==0||wd==6)return;if(t>=sesAt(y,m,d,q.a,q.z)&&t<sesAt(y,m,d,q.b,q.z))on[q.n]=1});
- const k=on['London']&&on['New York']?'London / New York':on['London']?'London':on['New York']?'New York':on['Asia']?'Asia':'';
- if(k)return{k,p:SES_PAIRS[k]};
- let best=null;for(let i=0;i<4;i++)SES.forEach(q=>{const[y,m,d,wd]=day(t+i*86400,q);if(wd==0||wd==6)return;const a=sesAt(y,m,d,q.a,q.z);if(a>t&&(!best||a<best.at))best={k:q.n,at:a}});
- if(!best)best={k:'Asia',at:t};return{k:best.k,at:best.at,next:1,p:SES_PAIRS[best.k]}}
-const wlSyms=()=>{if(!SESP)return S.wl;try{return sesPairs().p.filter(x=>CAT[x]&&(!AV||has(x,AV)))}catch(e){return S.wl}};
-function wlCap(L){const c=$('#wlCap');if(!c)return;let t='';if(SESP)try{const r=sesPairs();t=r.next?'Next: '+r.k+' · opens '+sesHM(r.at)+' (your time)':r.k+' session · '+L.length+' pairs'}catch(e){}c.textContent=t;c.style.display=t?'block':'none'}
+let CSR=null,CSERR=0,csBusy=0;
+const csPairs=()=>(CSR?CSR.pairs:CSTR.load().pairs||[]).filter(p=>CAT[p.sym]&&(!AV||has(p.sym,AV)));
+const wlSyms=()=>WLM?S.wl:csPairs().map(p=>p.sym);
+function wlCap(){const c=$('#wlCap');let t='';if(!WLM){const at=CSR?CSR.pairsAt:CSTR.load().at,tm=at?new Date(at*1e3).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
+ t=CSERR?'Strength data unavailable. '+(tm?'Pairs from '+tm+', not live.':''):!CSR?'Checking currency strength…':!CSR.live?'Not live (market closed or delayed). '+(tm?'Pairs from '+tm+'.':''):CSR.pairs.length?'Live strength pairs. Not trade signals.':'No clear strength gap right now.'}
+ $('#wlT').textContent=WLM?'My Watchlist':'Strength Watchlist';$('#wlAdd').style.display=WLM?'':'none';$('#wlSes').classList.toggle('on',!!WLM);c.textContent=t;c.style.display=t?'block':'none'}
+async function csRun(){if(csBusy||!ok||loading)return;csBusy=1;
+ try{const k=wlSyms().join();CSR=await CSTR.update(async p=>(await send({ticks_history:'frx'+p,style:'candles',granularity:CSTR.G,end:'latest',count:600})).candles||[]);CSERR=0;rWL();if(k!=wlSyms().join())wlr()}
+ catch(e){CSERR=1;rWL()}finally{csBusy=0}}
+setInterval(csRun,6e4);setTimeout(csRun,2500);setTimeout(csRun,9e3);
 ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},updateAllViews(){},
  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>{t.useMediaCoordinateSpace(sc=>{const c0=ctx,w0=W;ctx=sc.context;W=sc.mediaSize.width;
   try{if(SESON&&D.length)sesDraw();if(!S.hide&&D.length)L_().concat(tmp?[tmp]:[]).forEach(shape);if(CONON&&D.length)conDraw();if(MSON&&D.length)msDraw();if(BOSON&&D.length)bosDraw()}finally{ctx=c0;W=w0}});fbUpd()}})}]});
@@ -992,8 +995,8 @@ function resolve(c){let ch=0;L_().forEach(d=>{if(d.sl==null)return;const L=d.k==
    toast(`${d.k.toUpperCase()} ${d.st} (${sl?'SL':'TP'} hit)`)}}});if(ch)save()}
 /* ===== UI ===== */
 const Cr=(s)=>s;
-function rWL(){const ss=SESP,L=wlSyms();wlCap(L);$('#wlist').innerHTML=L.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
- return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${ss?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button>`}</div>`}).join('')}
+function rWL(){const L=wlSyms(),B={};if(!WLM)csPairs().forEach(p=>B[p.sym]=p.side+' bias');wlCap();$('#wlist').innerHTML=L.map(s=>{const q=Q[s]||{},ch=q.p!=null?q.p-q.pc:0,f=PR(s);
+ return `<div class="wi${s==S.sym?' sel':''}" data-s="${s}"><b>${s}</b><span class="p">${q.p!=null?q.p.toFixed(f):'—'}</span><span class="mu">${B[s]||CAT[s].n}</span><span class="c ${ch<0?'dn':'up'}">${q.p!=null?(ch>=0?'+':'')+ch.toFixed(f)+' '+(ch/q.pc*100).toFixed(2)+'%':''}</span>${!WLM?'':`<button class="rm" data-rm="${s}" aria-label="Remove ${s}"><i class="ph ph-x"></i></button>`}</div>`}).join('')}
 function setSym(s){PV=null;UM=0;S.sym=s;SEL=null;tmp=null;hs.u=[];hs.r=[];save();rWL();load();if(isMob())tab('ch')}
 function setTf(t){if(t!=S.tf){PV=capView();UM=0}S.tf=t;save();$$('#tfs .b').forEach(b=>b.classList.toggle('on',b.dataset.tf==t));$('#tfd span').textContent=$('#fsT span').textContent=t;load()}
 $('#tfs').innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}">${t}</button>`).join('');
@@ -1004,10 +1007,7 @@ $('#tfd').onclick=tfOpen($('#tfd'));$('#fsT').onclick=tfOpen($('#fsT'));
 $('#fsR').onclick=()=>$('#bRp').click();$('#fsH').onclick=()=>$('#bTh').click();$('#fsX').onclick=()=>fs();
 $('#fsD').onclick=()=>{const on=document.body.classList.toggle('tools');$('#fsD').classList.toggle('on',on);$('#mbD').classList.toggle('on',on);if(!on)setTool(null)};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tfs,#tfd,#fsT'))tfClose()});
-$('#wlSes').classList.toggle('on',!!SESP);
-let sesPk='';const sesKey=()=>{try{const r=sesPairs();return r.k+(r.next?'*':'')}catch(e){return''}};
-$('#wlSes').onclick=()=>{SESP=SESP?0:1;ls.s('sesp',SESP);$('#wlSes').classList.toggle('on',!!SESP);sesPk=SESP?sesKey():'';toast(SESP?'Session pairs on':'Session pairs off');rWL();wlr()};
-setInterval(()=>{if(!SESP)return;const k=sesKey();if(k!==sesPk){sesPk=k;rWL();wlr()}},3e4);
+$('#wlSes').onclick=()=>{WLM=WLM?0:1;ls.s('wlm',WLM);toast(WLM?'My list':'Strength pairs');rWL();wlr()};
 $('#wlist').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){S.wl=S.wl.filter(s=>s!=r.dataset.rm);save();rWL();return}const w=e.target.closest('[data-s]');if(w)setSym(w.dataset.s)};
 function tab(t){['wl','ch','tr','st','ck'].forEach(x=>document.body.classList.remove('t-'+x));document.body.classList.add('t-'+t);
  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='tr')rTR();if(t=='ck')rCK()}
@@ -1126,6 +1126,7 @@ sheet.onclick=e=>{const b=e.target.closest('button');if(!b)return;shX();if(b.dat
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sheet,#mbS,#mbM'))shX()});
 /* rotating the phone: reset panels so the layout starts clean */
 mq.onchange=()=>{shX();document.body.classList.remove('tools');$('#mbD').classList.remove('on');setTool(null);tab('ch')};
+{const t=(location.hash.match(/tab=(wl|ck|st)/)||[])[1];if(t&&isMob())tab(t);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 /* ===== MULTI-LAYOUT: watch up to 4 pairs at once, each with its own pair and timeframe ===== */
 const MTF=['1m','5m','15m','30m','1h','4h','1D','1W'];
 const MUL={on:0,P:[],cols:2,subAt:0,st:0,c:1,rhAll:ls.g('mulh',{})};
