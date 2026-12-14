@@ -36,7 +36,7 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 #hdr{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;white-space:nowrap;font-size:13px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #wm{position:absolute;left:14px;bottom:36px;z-index:1;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;pointer-events:none;opacity:.85}
 #wm i{color:var(--ac);font-size:22px}
-#jb{display:none;position:absolute;right:76px;bottom:40px;z-index:6;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35)}#jb:hover{background:var(--ac);color:#fff}#jb i{font-size:20px}
+#jb{display:none;position:absolute;right:76px;bottom:40px;z-index:6;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35)}#jb:hover{background:var(--ac);color:#fff}#jb i{font-size:20px}#pz{position:absolute;right:76px;bottom:84px;z-index:6;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35);touch-action:manipulation;padding:0}#pz i{font-size:20px}#pz.on{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 0 0 3px rgba(16,185,129,.4),0 2px 10px rgba(0,0,0,.35)}body.mulon #pz{display:none}
 #rp{display:none;position:absolute;top:34px;right:70px;z-index:5;gap:4px;align-items:center;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:3px 6px}
 #xfs{display:none;position:absolute;right:70px;top:8px;z-index:6;border:1px solid var(--bd);border-radius:6px;padding:6px 10px;background:var(--bg)}
 #fb{display:none;position:absolute;z-index:6;gap:4px;align-items:center;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:3px 6px;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}#fb input[type=color]{width:28px;height:28px;padding:0;border:0;background:none}#fbT{width:110px;padding:5px 8px}#fb select{padding:4px}
@@ -387,6 +387,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
    <button id="clk" aria-label="Set session start"></button></div>
   <div id="fb"><input type="color" id="fbC" aria-label="Color"><select id="fbW" aria-label="Line width"><option>1</option><option>2</option><option>3</option><option>4</option></select><input id="fbT" placeholder="Add text…" aria-label="Text"><button class="b" id="fbL" aria-label="Lock"><i class="ph ph-lock-open"></i></button><button class="b" id="fbD" aria-label="Duplicate"><i class="ph ph-copy"></i></button><button class="b" id="fbO" aria-label="Open order" title="Order from this plan" style="display:none"><i class="ph ph-lightning"></i>Order</button><button class="b" id="fbX" aria-label="Delete"><i class="ph ph-trash"></i></button></div>
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
+  <button id="pz" aria-label="Free pinch zoom" aria-pressed="false" title="Free pinch is OFF: tap to turn it on"><i class="ph ph-magnifying-glass-plus"></i></button>
  </main>
  <div id="bottom"><div id="rs" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the trades panel" title="Drag to resize · double-click to collapse or expand"></div><div class="tabs"><button data-t="pos">Positions <em id="n1">0</em></button><button data-t="pen">Pending <em id="n2">0</em></button><button data-t="his">History <em id="n3">0</em></button><span class="sp"></span><button class="ca" id="call"><i class="ph ph-x-circle"></i>Close all</button></div><div id="tbl"></div></div>
  <footer id="foot"><span>Simulated market · prices from historical data</span><span id="utc"></span></footer>
@@ -884,6 +885,13 @@ ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},upd
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
 JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
+/* FREE PINCH: the round button above the "latest" arrow. Off = the normal limited zoom (never thinner than 3px per candle, so setups never turn choppy).
+   On (highlighted) = pinch or zoom out as far as you like. Turning it off puts the chart straight back on the default limited view. */
+const PZ=$('#pz');var FZ=0;
+PZ.onclick=()=>{FZ=FZ?0:1;PZ.classList.toggle('on',!!FZ);PZ.setAttribute('aria-pressed',FZ?'true':'false');PZ.title=FZ?'Free pinch is ON: tap to turn it off':'Free pinch is OFF: tap to turn it on';
+ ts.applyOptions({minBarSpacing:FZ?.05:3});
+ if(!FZ){gl=null;pan=null;UM=0;autoP();ts.setVisibleLogicalRange({from:N()-vb(),to:N()+6})}
+ toast(FZ?'Free pinch ON: pinch as far as you like':'Free pinch OFF: back to the default view')};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
  const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,S.tf,SIGX(),BOSON,MSON,CONSON,SESON,CP.n,CP.h,CP.q]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
@@ -920,7 +928,7 @@ function dragMove(p){const{d,h,o}=drag;if(p.p==null)return;const f=v=>+v.toFixed
  else{const L=d.k=='long',e0=d.a.p;if(h=='sl'?(L?p.p<e0:p.p>e0):(L?p.p>e0:p.p<e0))d[h]=p.p}}
 /* price axis (right) and time axis (bottom) belong to the chart: never let drawings, tools or replay-pick react there */
 const onAxis=p=>p.x>=ts.width()||p.y>=H-ts.height();
-cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb,#sim'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;if(MR){chart.priceScale('right').applyOptions({autoScale:false});MR=null}if(e.pointerType=='touch'&&p.x>=ts.width())chart.applyOptions({handleScroll:{vertTouchDrag:true}});return}   /* finger on the price axis: dragging up/down stretches or squeezes the price scale */TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
+cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb,#pz,#sim'))return;UM=1;const p=P(e);if(onAxis(p)){down=null;if(MR){chart.priceScale('right').applyOptions({autoScale:false});MR=null}if(e.pointerType=='touch'&&p.x>=ts.width())chart.applyOptions({handleScroll:{vertTouchDrag:true}});return}   /* finger on the price axis: dragging up/down stretches or squeezes the price scale */TOL=e.pointerType=='touch'?14:7;if(e.pointerType=='touch'){touches.add(e.pointerId);if(touches.size>1)pan=null;gl=null}
  if(R.pick){e.stopPropagation();const i=idxAt(p.t);if(i>=0)rpStart(i);return}
  if(tool){LK(1);e.stopPropagation();e.preventDefault();place(p);return}
  let h=handleAt(p.x,p.y),d=SEL;if(!h){const t=hit(p.x,p.y);if(t){SEL=d=t;h='move'}}
@@ -935,7 +943,7 @@ addEventListener('pointermove',e=>{
  if(!tool&&!R.pick&&cvEl.contains(e.target)&&!e.target.closest('#fb')){const h=onAxis(p)?'':handleAt(p.x,p.y)||(hit(p.x,p.y)?'move':'');cvEl.style.cursor=h=='move'?'move':h?'pointer':''}});
 /* chart movement is applied once per frame, right before the drawings are painted, so both always stay in step */
 /* the view can never leave the candles: at least 30% of the screen always shows data, so a flick or a small drag can no longer carry you into empty space */
-function clampR(a,b){const n=N();if(!n)return[a,b,0];const sp=Math.max(1,b-a),m=Math.min(sp*.3,n),hi=n-1-m;let hit=0;
+function clampR(a,b){const n=N();if(!n)return[a,b,0];const sp=Math.max(1,b-a),m=FZ&&sp*.3>n?Math.min(n,3):Math.min(sp*.3,n),hi=n-1-m;let hit=0;
  if(a>hi){a=hi;b=a+sp;hit=1}if(b<m){b=m;a=b-sp;hit=1}return[a,b,hit]}
 function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=clampR(pan.from-pan.dx*k,pan.to-pan.dx*k);ts.setVisibleLogicalRange({from:w[0],to:w[1]});if(!pan.vert&&Math.abs(pan.dy)>28&&Math.abs(pan.dy)>1.5*Math.abs(pan.dx))pan.vert=1;const q=pan.dy-pan.ay;if(pan.vert&&q){pan.ay=pan.dy;vShift(q)}}
  else if(gl){const now=performance.now(),dt=Math.min(50,now-gl.last),r=ts.getVisibleLogicalRange();gl.last=now;const f=Math.pow(.88,dt/16);gl.v*=f;gl.vy*=f;if(!r||(Math.abs(gl.v)<.05&&Math.abs(gl.vy)<.05)){gl=null;return}
@@ -949,7 +957,17 @@ let lostT=0,lostF=0;
 function isLost(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan.on)||drag||H<60)return false;
  const a=Math.max(0,Math.ceil(r.from)),b=Math.min(n-1,Math.floor(r.to));if(b<a)return false;const st=Math.max(1,(b-a)>>4);
  for(let i=a;;i=Math.min(b,i+st)){const c=D[i];if(c){const y1=Y(c.high),y2=Y(c.low);if(y1!=null&&y2!=null&&y2>=0&&y1<=H)return false}if(i>=b)break}return true}
-function lostTick(){if(++lostF%6)return;if(isLost()){const t=performance.now();if(!lostT)lostT=t;else if(t-lostT>450){lostT=0;autoP()}}else lostT=0}
+/* Price scale held by hand (vertical drag or a squeezed price bar) + you scroll to other candles (older years trade at a very different price):
+   the candles can end up as a thin strip in the middle. A moment after you stop moving sideways the scale fits them again, like the real chart. */
+let sqArm=0;ts.subscribeVisibleLogicalRangeChange(()=>{sqArm=performance.now()});
+function isSquashed(){if(!MR&&chart.priceScale('right').options().autoScale!==false)return false;
+ if(performance.now()-sqArm>2000)return false;
+ const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan.on)||drag||touches.size||H<120)return false;
+ const a=Math.max(0,Math.ceil(r.from)),b=Math.min(n-1,Math.floor(r.to));if(b<a)return false;
+ let hi=-Infinity,lo=Infinity;for(let i=a;i<=b;i++){const c=D[i];if(c){if(c.high>hi)hi=c.high;if(c.low<lo)lo=c.low}}
+ if(hi<lo)return false;const y1=Y(hi),y2=Y(lo),ph=H-ts.height();if(y1==null||y2==null||!(ph>60))return false;
+ return Math.abs(y2-y1)<ph*.25}
+function lostTick(){if(++lostF%6)return;if(isLost()||isSquashed()){const t=performance.now();if(!lostT)lostT=t;else if(t-lostT>450){lostT=0;autoP()}}else lostT=0}
 addEventListener('pointerup',e=>{LK(0);touches.delete(e.pointerId);if(pan){const v=pan.on?pan.v:0,vy=pan.on&&pan.vert?pan.vy:0;pan=null;if(Math.abs(v)>.5||Math.abs(vy)>.5)gl={v:v*.6,vy:vy*.6,last:performance.now()}}if(drag){drag=null;save();return}
  if(tmp&&tmp.dn){const p=P(e);if(Math.hypot(p.x-tmp.dn[0],p.y-tmp.dn[1])>8&&p.t!=null&&p.p!=null){snap();tmp.b={t:p.t,p:p.p};const d=tmp;delete d.dn;tmp=null;add(d);setTool(null);return}}
  if(down){const p=P(e);if(Math.hypot(p.x-down.x,p.y-down.y)<5)SEL=null;down=null}});
@@ -1008,7 +1026,7 @@ $('#plGo').onclick=()=>{if(!PL||PL.err||!ready_)return;const d=PL.d,buy=d.k=='lo
 const GS={on:0,x:0,y:0,t:0,tm:0,d:null,o:null,last:0,lx:0,ly:0,ld:null};
 const planAtXY=(x,y)=>{if(S.hide)return null;const l=L_();for(let i=l.length;i--;)if(isPlan(l[i])&&near(l[i],x,y))return l[i];return null};
 addEventListener('pointerdown',e=>{GS.on=0;clearTimeout(GS.tm);
- if(e.button>0||!cvEl.contains(e.target)||e.target.closest('#rp,#xfs,#fb,#jb,#sim')||tool||R.pick)return;
+ if(e.button>0||!cvEl.contains(e.target)||e.target.closest('#rp,#xfs,#fb,#jb,#pz,#sim')||tool||R.pick)return;
  const p=P(e);if(onAxis(p))return;const d=planAtXY(p.x,p.y);if(!d)return;
  GS.on=1;GS.x=e.clientX;GS.y=e.clientY;GS.t=performance.now();GS.d=d;GS.o=JSON.parse(JSON.stringify(d));
  GS.tm=setTimeout(()=>{if(GS.on){GS.on=0;GS.last=0;openPlan(GS.d,true)}},550)},true);
