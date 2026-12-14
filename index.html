@@ -347,9 +347,9 @@ function tvBar(t,tf){const ds=tvB(t,86400);if(tf=='1D')return ds;const tl=ds+nyO
 function tvCombine(dl,hl){if(!hl.length)return dl;let B=tvB(hl[0].time,86400);if(B<hl[0].time)B+=86400;
  return dl.filter(c=>tvB(c.time,86400)+86400<=B).concat(hl.filter(c=>c.time>=B))}
 /* the last 420 days of 1h candles for 1D/1W/1M/1Y (kept on the device, only new candles are downloaded next time) */
-async function hrs(sym,days,my){const st=sym+'|3600'+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),sv=await dbGet(st);if(my!=tok)return[];const now=Date.now()/1e3;let c=sv?sv.c.filter(x=>!x.ref):[];
- if(c.length&&sv.days>=days){const f=await hist(sym,3600,Math.ceil((now-c[c.length-1].time)/864e2)+4,my);if(my!=tok)return[];c=merge(c,f.slice(1))}
- else{const f=await hist(sym,3600,days,my);if(my!=tok)return[];c=merge(c,f)}
+async function hrs(sym,days,my,strict){const st=sym+'|3600'+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),sv=await dbGet(st);if(gone(my))return[];const now=Date.now()/1e3;let c=sv?sv.c.filter(x=>!x.ref):[];
+ if(c.length&&sv.days>=days){const f=await hist(sym,3600,Math.ceil((now-c[c.length-1].time)/864e2)+4,my,strict);if(gone(my))return[];c=merge(c,f.slice(1))}
+ else{const f=await hist(sym,3600,days,my,strict);if(gone(my))return[];c=merge(c,f)}
  dbPut(st,{c,days:Math.max(days,sv?sv.days:0)});return c.filter(x=>x.time>=now-(days+2)*864e2)}
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
 const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar',SEK:'Swedish Krona',NOK:'Norwegian Krone',PLN:'Polish Zloty',MXN:'Mexican Peso',SGD:'Singapore Dollar',ZAR:'South African Rand',TRY:'Turkish Lira',HKD:'Hong Kong Dollar',CNH:'Chinese Yuan (offshore)',DKK:'Danish Krone',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',THB:'Thai Baht',XAU:'Gold',XAG:'Silver',XPD:'Palladium',XPT:'Platinum'};
@@ -401,6 +401,7 @@ let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={},la
 const CACHE={};            // candles already loaded in this visit: switching back to a pair shows them straight away
 const dot=c=>$('#dot').style.background=c;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const gone=my=>my!==-1&&my!=tok;   // my=-1: a background download, never cancelled by switching pair or timeframe
 const failAll=m=>{Object.values(pend).forEach(p=>p[1]({message:m}));pend={}};
 /* every request has a time limit, so a frozen connection can never leave the chart waiting forever */
 const send=(o,limit=12e3)=>new Promise((res,rej)=>{if(!ok)return rej({message:'Offline'});const id=rid++;o.req_id=id;
@@ -425,7 +426,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date
  if(!ok||Date.now()-hidAt>20e3||Date.now()-lastMsg>30e3)reconnect();else if(!D.length&&!loading)load();else syncTail()});
 addEventListener('online',reconnect);addEventListener('pageshow',e=>{if(e.persisted)reconnect()});
 const online=async(ms=15e3)=>{const t=Date.now();while(!ok&&Date.now()-t<ms)await wait(300)};
-function ready(){if(MUL.on)setTimeout(()=>MUL.P.forEach(mLoad),300);load().then(wlr);
+function ready(){if(MUL.on)setTimeout(()=>MUL.P.forEach(mLoad),300);load().then(()=>{wlr();pfGo()});
  findAV()}
 
 /* ===== ALL FOREX PAIRS =====
@@ -457,27 +458,27 @@ async function findAV(){
 /* Deriv can add a bogus first candle whose time is off the grid (it creeps forward with the clock while the market is closed, and each sync then left a copy behind).
    Real candles all sit on the same grid as the newest one, so anything off that grid is dropped. */
 function onGrid(a,g){if(!a.length||!g)return a;const ph=a[a.length-1].time%g;return a.filter(x=>x.time%g===ph)}
-async function hist(sym,g,days,my){return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my):phist(CAT[sym].d,g,days,my)}
-async function phist(code,g,days,my){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
+async function hist(sym,g,days,my,strict){return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my,strict):phist(CAT[sym].d,g,days,my,strict)}
+async function phist(code,g,days,my,strict){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
  const count=Math.min(5000,Math.ceil(days*864e2/g)+2);
- for(let i=0;i<40;i++){if(my!=tok)return out;let r;
-  try{r=await send({ticks_history:code,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
+ for(let i=0;i<40;i++){if(gone(my))return out;let r;
+  try{r=await send({ticks_history:code,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0||strict)throw e;break}
   const c=onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g);
   if(out.length&&c.length&&c[0].time>=out[0].time)break;out=c.concat(out);if(!c.length||c[0].time<=min)break;end=c[0].time-1}return uniq(out)}
 /* ===== CURRENCY INDICES ===== */
 const FINE={60:60,180:60,300:60,600:300,900:300,1800:300,3600:900,7200:1800,14400:3600,28800:3600,86400:86400};   // smaller candles used to draw index wicks
 let IX={};                                                                         // latest price of each pair in the open index
 /* Deriv first; if it has no USDSEK, use Frankfurter's daily reference rate (previous day, so replay never sees ahead) */
-async function leg(p,g,days,my){
- try{const c=await phist('frx'+p,g,days,my);if(c.length)return c}catch(e){if(p!='USDSEK')throw e}
+async function leg(p,g,days,my,strict){
+ try{const c=await phist('frx'+p,g,days,my,strict);if(c.length)return c}catch(e){if(p!='USDSEK')throw e}
  if(p!='USDSEK')throw{message:'No data for '+p};
  const from=new Date(Date.now()-(days+15)*864e5).toISOString().slice(0,10);
  const r=await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=SEK&from='+from);if(!r.ok)throw{message:'No USDSEK data'};
  return uniq((await r.json()).map(x=>{const v=+x.rate;return{time:Date.parse(x.date)/1e3+864e2,open:v,high:v,low:v,close:v}}))}
 let IXSEED={};   // latest known price of every leg, so a live update never waits for all legs to tick
-async function ihist(def,g,days,my){const pairs=Object.keys(def.w),series={};
- for(const p of pairs){series[p]=await leg(p,FINE[g],days,my);if(my!=tok)return[]}
- IXSEED={};for(const p of pairs)if(series[p].length)IXSEED[p]=series[p][series[p].length-1].close;
+async function ihist(def,g,days,my,strict){const pairs=Object.keys(def.w),series={};
+ for(const p of pairs){series[p]=await leg(p,FINE[g],days,my,strict);if(gone(my))return[]}
+ if(my!==-1){IXSEED={};for(const p of pairs)if(series[p].length)IXSEED[p]=series[p][series[p].length-1].close}
  const start=Math.max(...pairs.filter(p=>p!='USDSEK').map(p=>series[p].length?series[p][0].time:Infinity));
  return CIDX.build(def,series,g).filter(c=>c.time>=start-start%g)}
 /* start live updates for an index: one stream per pair */
@@ -493,6 +494,17 @@ function ilive(o){const def=CAT[S.sym].idx,p=String(o.symbol).slice(3);if(!RAW.l
  paint(v)}
 let lastPaint=0;
 function paint(price){lastPaint=Date.now();D=isBuilt(S.tf)?agg(RAW):RAW;if(Q[S.sym])Q[S.sym].p=price;rWL();if(R.on)return;ser.update(D[D.length-1]);hdr()}
+/* Older daily history (before Deriv's own candles start) is one reference rate per day, so it has no wicks and looks like bare sticks.
+   Each of those candles gets ESTIMATED wicks, sized like the real wicks of this pair (scaled to the local daily movement) and fixed per day,
+   so the chart looks the same on every load. Real Deriv candles are never changed. Set EST_WICKS to false to see the raw reference rates. */
+const EST_WICKS=true;
+function wk(a){if(!EST_WICKS||!a.length||!a.some(c=>c.ref))return a;
+ let bu=0,bd=0,bb=0,n=0;for(let i=a.length-1;i>=0&&n<600;i--){const c=a[i];if(c.ref)continue;bu+=c.high-Math.max(c.open,c.close);bd+=Math.min(c.open,c.close)-c.low;bb+=Math.abs(c.close-c.open);n++}
+ if(n<30||!(bb>0))return a;const ru=Math.max(0,bu/bb),rd=Math.max(0,bd/bb),P=[0],K=[0];
+ a.forEach(c=>{P.push(P[P.length-1]+(c.ref?Math.abs(c.close-c.open):0));K.push(K[K.length-1]+(c.ref?1:0))});
+ return a.map((c,i)=>{if(!c.ref||c.est)return c;const l=Math.max(0,i-10),h=Math.min(a.length,i+11),m=(P[h]-P[l])/Math.max(1,K[h]-K[l]);
+  const r=k=>{const x=Math.sin(c.time*12.9898+k*78.233)*43758.5453;return(x-Math.floor(x))*2};
+  return Object.assign({},c,{high:Math.max(c.open,c.close)+ru*m*r(1),low:Math.min(c.open,c.close)-rd*m*r(2),est:1})})}
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
 function agg(a){const o=[],tf=S.tf;a.forEach(c=>{const d=new Date(c.time*1e3);
@@ -547,7 +559,10 @@ async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,
   RAW=raw;CACHE[key]=raw;D=isBuilt(tf,sym)?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
   if(keep)reload(keep);else view();hdr();setLd(R.wait?'Loading replay history…':'')};
  const trim=a=>a.filter(c=>c.time>=now-(days+7)*864e2);
- if(saved&&!RAW.length){const a=trim(saved.c);if(a.length)show(a)}
+ if(saved&&!RAW.length){let a=trim(wk(saved.c));
+  if(isTVD(tf,sym)){try{const hs=await dbGet(sym+'|3600'+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''));if(my!=tok)return;   /* 1D+: also use the saved 1h candles, so the first picture is already the full chart */
+   const hl=hs?hs.c.filter(x=>!x.ref&&x.time>=now-(Math.min(days,420)+2)*864e2):[];if(hl.length)a=trim(tvCombine(wk(saved.c),hl))}catch(e){}}
+  if(a.length)show(a)}
  for(let n=0;n<4;n++){
   try{
    const real=saved?saved.c.filter(c=>!c.ref):[],covered=real.length&&saved.days>=days;
@@ -565,8 +580,8 @@ async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,
     if(g==86400){const start=all[0].time,from=now-days*864e2;
      if(start-from>14*864e2)try{all=merge(await older(sym,from,start),all)}catch(e){done=0;toast('Older history unavailable right now')}
      if(my!=tok)return}}
-   let allT=all;
-   if(isTVD(tf,sym)){try{const hl=await hrs(sym,Math.min(days,420),my);if(my!=tok)return;allT=tvCombine(all,hl)}catch(e){}}   // 1D/1W/1M/1Y: the recent part comes from 1h candles cut at 17:00 New York
+   let allT=wk(all);
+   if(isTVD(tf,sym)){try{const hl=await hrs(sym,Math.min(days,420),my);if(my!=tok)return;allT=tvCombine(allT,hl)}catch(e){}}   // 1D/1W/1M/1Y: the recent part comes from 1h candles cut at 17:00 New York
    dbPut(store,{c:all,days:done});
    loading=0;show(trim(allT));
    ldFails=0;subLive(my);
@@ -644,6 +659,38 @@ async function wlr(){if(wlBusy){wlAgain=1;return}wlBusy=1;
    if(c&&c.length)Q[s]={p:+c[c.length-1].close,pc:c.length>1?+c[0].close:+c[0].open};rWL()}catch(e){}}}
  finally{wlBusy=0;if(wlAgain){wlAgain=0;setTimeout(wlr,0)}}}
 setInterval(wlr,6e4);
+/* ===== BACKGROUND CANDLE LOADER =====
+   Right after the chart you opened is ready, the candles of every pair in the watchlists are downloaded for every timeframe, several at a time,
+   and saved on the device (the same saved candles the chart reads). Opening a pair or switching timeframe then shows the full chart straight away
+   and only fetches what is new. It waits while you are loading a chart yourself, backs off when Deriv says "slow down", and resumes after a reconnect. */
+const PF={done:new Set(),fail:{},run:0,N:6};
+const pfDays=(tf,g)=>{const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
+ return Math.ceil(tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap))};
+function pfTasks(){const cur=S.sym,rk=s=>s==cur?0:CAT[s].idx?2:1,out=[],now=Date.now();
+ const syms=[cur,...wlSyms()].filter((s,i,a)=>CAT[s]&&a.indexOf(s)==i&&(!AV||has(s,AV))).sort((a,b)=>rk(a)-rk(b));
+ for(const sym of syms){const m=new Map();
+  for(const tf of Object.keys(TF)){const g=LDG(tf,sym),d=pfDays(tf,g);m.set(g,Math.max(m.get(g)||0,d));if(isTVD(tf,sym))m.set(3600,Math.max(m.get(3600)||0,Math.min(d,420)))}
+  const first=LDG(S.tf,sym),pr=g=>g==first?0:g==3600?1:g==86400?2:3+g/1e5;
+  [...m.keys()].sort((a,b)=>pr(a)-pr(b)).forEach(g=>{const k=sym+'|'+g+'|'+m.get(g);if(!PF.done.has(k)&&!(PF.fail[k]>now-6e4))out.push({sym,g,days:m.get(g),k})})}
+ return out}
+async function pfOne(sym,g,days){
+ const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),sv=await dbGet(store),now=Date.now()/1e3,real=sv?sv.c.filter(c=>!c.ref):[];
+ let all,done=days;
+ if(real.length&&sv.days>=days){const f=await hist(sym,g,Math.ceil((now-real[real.length-1].time)/864e2)+4,-1,1);if(!f.length)return;all=merge(sv.c,f.slice(1));done=sv.days}
+ else{const full=await hist(sym,g,days,-1,1);if(!full.length)return;all=merge(real,full);
+  if(g==86400){const start=all[0].time,from=now-days*864e2;if(start-from>14*864e2)try{all=merge(await older(sym,from,start),all)}catch(e){done=0}}}
+ dbPut(store,{c:all,days:done})}
+async function pfGo(){if(PF.run)return;PF.run=1;
+ try{for(let round=0;round<40;round++){const q=pfTasks();if(!q.length)break;let i=0;
+   const work=async()=>{while(i<q.length){const t=q[i++];
+     for(let n=0;n<3;n++){
+      while(ok&&loading)await wait(150);
+      if(!ok){await online(3e4);if(!ok)return}
+      try{await pfOne(t.sym,t.g,t.days);PF.done.add(t.k);break}
+      catch(e){await wait(/rate/i.test((e&&(e.code||'')+(e&&e.message||'')))?3e3*(n+1):600*(n+1));if(n==2)PF.fail[t.k]=Date.now()}}}};
+   await Promise.all(Array.from({length:PF.N},work))}}
+ catch(e){}finally{PF.run=0}}
+setInterval(()=>{if(ok&&!PF.run&&!document.hidden)pfGo()},1e4);
 /* ===== CHART ===== */
 const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif',fontSize:11},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},rightPriceScale:{scaleMargins:{top:.08,bottom:.06}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:3}});
 /* how many candles to show when a chart opens: about 7 pixels each, so candles stay thick enough to read */
@@ -712,7 +759,7 @@ function reload(k){if(!rpReady())return;
  ts.setVisibleLogicalRange({from,to})}
 function hdr(c){const n=N(),f=x=>x.toFixed(PR(S.sym));c=c||(R.wait?null:D[n-1]);if(!c){hdr.h='';$('#hdr').innerHTML='';return}
  const i=idxAt(c.time),pc=D[i-1],ch=pc?c.close-pc.close:c.close-c.open,up=c.close>=c.open;
- const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> ${c.ref?'<span class="mu">· Daily reference rate, no true wicks</span> ':''}<span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
+ const hh=`<b>${CAT[S.sym].n} · ${S.tf} · ${CAT[S.sym].idx?'Calculated from Deriv':'Deriv'}</b> <span class="${up?'up':'dn'}">O${f(c.open)} H${f(c.high)} L${f(c.low)} C${f(c.close)} ${ch>=0?'+':''}${f(ch)} (${(ch/(pc?pc.close:c.open)*100).toFixed(2)}%)</span> ${c.ref?'<span class="mu">· Older history: daily reference rate, wicks estimated</span> ':''}<span id="cd" class="mu"></span>`;if(hh!==hdr.h){hdr.h=hh;$('#hdr').innerHTML=hh}}
 chart.subscribeCrosshairMove(p=>{const c=p.seriesData&&p.seriesData.get(ser);hdr(c&&c.open!=null?{ref:c.ref,time:c.time,open:c.open,high:c.high,low:c.low,close:c.close}:null)});
 setInterval(()=>{$('#clock').textContent=new Date().toISOString().slice(0,19).replace('T',' ')+' UTC';
  const e=$('#cd'),l=D[D.length-1];if(!e||!l||R.on||isAg(S.tf))return;const g=TF[S.tf],left=l.time+g-Date.now()/1e3;
