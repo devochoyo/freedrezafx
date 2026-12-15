@@ -1125,10 +1125,10 @@ async function olderD(sym,from,to){
  if(!ccy.every(c=>CN[c]||c=='SEK'||ext(c)))return[];       // synthetic indices and other symbols have no reference rates
  const pv=ccy.some(ext)?'':'providers=ecb&',noWk=sym=='XAUUSD',day=t=>new Date(t*1e3).toISOString().slice(0,10);
  const q=ccy.filter(c=>c!='USD'),days={},step=4*365*864e2;   // 4-year pieces, each retried
- for(let a=from;a<to;a+=step){const b=Math.min(to,a+step);let r;
-  for(let n=0;n<3;n++){r=await fetch(`https://api.frankfurter.dev/v2/rates?${pv}base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`);if(r.ok||r.status<500)break;await wait(1500*(n+1))}
-  if(!r.ok)throw{message:'No older history'};
-  (await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
+ for(let a=Math.floor(from/step)*step;a<to;a+=step){const b=Math.min(to,a+step),url=`https://api.frankfurter.dev/v2/rates?${pv}base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`,fin=b==a+step;   // fixed 4-year pieces: finished ones never change, so they are saved on the device and downloaded only once
+  let js=fin?await dbGet('frk|'+url):null;
+  if(!js){const r=await frk(url);if(!r.ok)throw{message:'No older history'};js=await r.json();if(fin)dbPut('frk|'+url,js)}
+  js.forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
  const out=[];let prev=null;
  Object.keys(days).sort().forEach(d=>{const u=days[d],time=Date.parse(d)/1e3,v=u[sym.slice(3)]/u[sym.slice(0,3)];
   if(!(v>0)||time>=to)return;
@@ -1136,6 +1136,16 @@ async function olderD(sym,from,to){
   const o=prev==null?v:prev;prev=v;
   out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
  return out}
+/* saved candles and reference rates (IndexedDB), the same database the main chart uses */
+const idb=new Promise(res=>{try{const q=indexedDB.open('dzfx-candles',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=q.onblocked=()=>res(null)}catch(e){res(null)}});
+const dbGet=k=>idb.then(db=>new Promise(res=>{if(!db)return res(null);try{const q=db.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}}));
+const dbPut=(k,v)=>idb.then(db=>{try{if(db)db.transaction('c','readwrite').objectStore('c').put(v,k)}catch(e){}});
+/* Frankfurter allows only a few requests at a time: all calls go one by one, spaced out, and are retried with a pause when it answers 429
+   (a 429 also arrives without the CORS header, so the browser reports it as a CORS error). */
+let frkQ=Promise.resolve();
+function frk(url){const run=async()=>{for(let n=0;n<5;n++){let r=null;try{r=await fetch(url)}catch(e){}
+  if(r&&(r.ok||(r.status<500&&r.status!=429)))return r;await wait(2e3*(n+1)+Math.random()*500)}throw{message:'No older history'}};
+ const p=frkQ.then(()=>wait(400)).then(run);frkQ=p.catch(()=>{});return p}
 async function loadHT(g,sym,cutX,dd){const cut=cutX||Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut+'|'+(dd||0);if(HTC[key])return{ht:HTC[key],cut};
  const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=dd||(g<=300?cap:Math.min(want,cap,45000*g/864e2)),min=cut-days*864e2;
  const hw=HRW[sym+'|'+g];if(hw&&hw.from<=min&&hw.to>=cut){const ht=hw.c.filter(x=>x.time<cut&&x.time>=min);if(ht.length){HTC[key]=ht;return{ht,cut}}}   // already downloaded in the background: no waiting   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
