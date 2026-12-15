@@ -399,6 +399,7 @@ const dl=(n,b)=>{const a=document.createElement('a');a.href=URL.createObjectURL(
 /* ===== DERIV (data client) ===== */
 let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={},lastMsg=0,retryT=0,loading=0,wlBusy=0,wlAgain=0,shown='';
 const CACHE={};            // candles already loaded in this visit: switching back to a pair shows them straight away
+const OLDX={},OLDF={},EXT={};let olderBusy=0,olderWait=0;   // scroll-back loading: OLDX = no older candles exist, OLDF = failed tries, EXT = oldest time loaded by scrolling back
 const dot=c=>$('#dot').style.background=c;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const gone=my=>my!==-1&&my!=tok;   // my=-1: a background download, never cancelled by switching pair or timeframe
@@ -564,7 +565,7 @@ async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,
  const show=raw=>{const keep=D.length&&!R.wait?snapRange():null;
   RAW=raw;CACHE[key]=raw;D=isBuilt(tf,sym)?agg(RAW):RAW;const ks=Object.keys(CACHE);if(ks.length>10)delete CACHE[ks[0]];
   if(keep)reload(keep);else view();hdr();setLd(R.wait?'Loading replay history…':'')};
- const trim=a=>a.filter(c=>c.time>=now-(days+7)*864e2);
+ const trim=a=>a.filter(c=>c.time>=Math.min(now-(days+7)*864e2,EXT[sym+'|'+tf]||1e12));
  if(saved&&!RAW.length){let a=trim(wk(saved.c));
   if(isTVD(tf,sym)){try{const hs=await dbGet(sym+'|3600'+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''));if(my!=tok)return;   /* 1D+: also use the saved 1h candles, so the first picture is already the full chart */
    const hl=hs?hs.c.filter(x=>!x.ref&&x.time>=now-(Math.min(days,420)+2)*864e2):[];if(hl.length)a=trim(tvCombine(wk(saved.c),hl))}catch(e){}}
@@ -1083,6 +1084,41 @@ function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=c
 /* pinch / wheel / anything else that pushes the view out of bounds is pulled back too */
 let clampBusy=0;ts.subscribeVisibleLogicalRangeChange(r=>{if(clampBusy||!r||(pan&&pan.on))return;const w=clampR(r.from,r.to);
  if(Math.abs(w[0]-r.from)>.01||Math.abs(w[1]-r.to)>.01){clampBusy=1;try{ts.setVisibleLogicalRange({from:w[0],to:w[1]})}finally{clampBusy=0}}});
+/* ===== LOAD OLDER CANDLES AS YOU SCROLL BACK (like TradingView) =====
+   The chart opens with its normal window. When you drag or pinch back towards the oldest loaded candle, the next older piece is fetched
+   (saved candles first, then Deriv, then the daily reference rates for 1D and above) and put in front. The view stays exactly where it is,
+   and the candle drawing is not touched: tvDraw just paints whatever is in the series. */
+async function loadOlder(){
+ if(olderBusy||loading||R.on||!ok||!RAW.length||Date.now()<olderWait)return;
+ const my=tok,sym=S.sym,tf=S.tf,g=LDG(tf,sym),def=CAT[sym],xk=sym+'|'+g,key=sym+'|'+tf+'|'+S.months;
+ if(!def||def.idx||!def.d||OLDX[xk])return;
+ olderBusy=1;
+ try{
+  const t0=RAW[0].time,r0=ts.getVisibleLogicalRange(),span=r0?Math.max(40,r0.to-r0.from):120;
+  const count=Math.min(5000,Math.ceil(Math.max(span*2,300)*Math.max(1,iv()/g)));   // about two screens of the viewed timeframe, counted in downloaded candles
+  const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),saved=await dbGet(store);if(gone(my)||key!=shown)return;
+  let c=saved?saved.c.filter(x=>x.time<t0).slice(-count):[],net=0,err=0;
+  if(!c.length){net=1;
+   try{const r=await send({ticks_history:def.d,style:'candles',granularity:g,end:t0-1,count},2e4);
+    c=onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g).filter(x=>x.time<t0)}catch(e){err=1}
+   if(gone(my)||key!=shown)return;
+   if(!c.length&&g==86400&&t0>9.16e8){   // Deriv has nothing older: continue with the daily reference rates
+    err=0;try{c=(await older(sym,t0-Math.max(4*365,Math.ceil(count*1.4))*864e2,t0)).filter(x=>x.time<t0)}catch(e){err=1}
+    if(gone(my)||key!=shown)return}}
+  if(!c.length){if(err){OLDF[xk]=(OLDF[xk]||0)+1;olderWait=Date.now()+4e3;if(OLDF[xk]>=3)OLDX[xk]=1}else OLDX[xk]=1;return}
+  OLDF[xk]=0;
+  let add=c;
+  if(g==86400&&c.some(x=>x.ref)){const lo=c[0].time;add=wk(merge(c,saved?saved.c:RAW.filter(x=>!x.ref))).filter(x=>x.time>=lo&&x.time<t0)}   // same estimated wicks as the rest of the old history
+  const keep=snapRange(),d0=D.length?D[0].time:0;
+  RAW=merge(add,RAW);CACHE[key]=RAW;D=isBuilt(tf,sym)?agg(RAW):RAW;EXT[sym+'|'+tf]=Math.min(EXT[sym+'|'+tf]||1e12,RAW[0].time);
+  const k=d0?idxAt(d0):0;if(pan&&k>0){pan.from+=k;pan.to+=k}   // a finger that is still dragging keeps its place too
+  if(keep)reload(keep);else ser.setData(D);
+  if(net&&saved)dbPut(store,{c:merge(c,saved.c),days:Math.max(saved.days||0,Math.ceil((Date.now()/1e3-c[0].time)/864e2))});
+  dbg('OLDER +'+add.length+' first='+RAW[0].time)}
+ catch(e){olderWait=Date.now()+4e3}
+ finally{olderBusy=0;
+  setTimeout(()=>{const r=ts.getVisibleLogicalRange();if(r&&r.from<Math.max(20,(r.to-r.from)*.5))loadOlder()},Math.max(60,olderWait-Date.now()+50))}}   // still near the left edge (a big pinch)? fetch the next piece too
+ts.subscribeVisibleLogicalRangeChange(r=>{if(!r||olderBusy||loading||R.on)return;if(r.from<Math.max(20,(r.to-r.from)*.5))loadOlder()});
 /* safety net: if the candles ever sit outside the visible price range, switch the price scale back to automatic */
 let lostT=0,lostF=0;
 function isLost(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan.on)||drag||H<60)return false;
