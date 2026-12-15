@@ -657,7 +657,7 @@ async function poll(){if(pollBusy||loading||!ok||document.hidden||!RAW.length||D
  finally{pollBusy=0}}
 setInterval(poll,2e3);
 async function wlr(){if(wlBusy){wlAgain=1;return}wlBusy=1;
- try{for(const s of wlSyms()){while(loading&&ok)await wait(400);if(!ok)break;
+ try{for(const s of wlSyms().filter(x=>CAT[x]&&(x==S.sym||(!Q[x]&&!CAT[x].idx)))){while(loading&&ok)await wait(400);if(!ok)break;
   try{let c;
    if(CAT[s].idx){const def=CAT[s].idx,series={};
     for(const p in def.w)series[p]=await leg(p,86400,10,tok);
@@ -671,6 +671,7 @@ setInterval(wlr,6e4);
    and saved on the device (the same saved candles the chart reads). Opening a pair or switching timeframe then shows the full chart straight away
    and only fetches what is new. It waits while you are loading a chart yourself, backs off when Deriv says "slow down", and resumes after a reconnect. */
 const PF={done:new Set(),fail:{},run:0,N:6};
+const PF_ON=false;   // DATA SAVER: the background download of every watchlist pair is OFF. Only the pair on the chart downloads candles. Set to true to bring it back.
 const pfDays=(tf,g)=>{const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
  return Math.ceil(tf=='1Y'||tf=='1M'?cap:tf=='1W'?Math.max(730,want):g<=300?cap:Math.min(want,cap))};
 function pfTasks(){const cur=S.sym,rk=s=>s==cur?0:CAT[s].idx?2:1,out=[],now=Date.now();
@@ -687,7 +688,7 @@ async function pfOne(sym,g,days){
  else{const full=await hist(sym,g,days,-1,1);if(!full.length)return;all=merge(real,full);
   if(g==86400){const start=all[0].time,from=now-days*864e2;if(start-from>14*864e2)try{all=merge(await older(sym,from,start),all)}catch(e){done=0}}}
  dbPut(store,{c:all,days:done})}
-async function pfGo(){if(PF.run)return;PF.run=1;
+async function pfGo(){if(!PF_ON||PF.run)return;PF.run=1;
  try{for(let round=0;round<40;round++){const q=pfTasks();if(!q.length)break;let i=0;
    const work=async()=>{while(i<q.length){const t=q[i++];
      for(let n=0;n<3;n++){
@@ -1095,7 +1096,7 @@ async function loadOlder(){
  olderBusy=1;
  try{
   const t0=RAW[0].time,r0=ts.getVisibleLogicalRange(),span=r0?Math.max(40,r0.to-r0.from):120;
-  const count=Math.min(5000,Math.ceil(Math.max(span*2,300)*Math.max(1,iv()/g)));   // about two screens of the viewed timeframe, counted in downloaded candles
+  const count=Math.min(1000,Math.ceil(Math.max(span*1.2,150)*Math.max(1,iv()/g)));   // about one screen of the viewed timeframe (never more than 1000 candles), to save data
   const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),saved=await dbGet(store);if(gone(my)||key!=shown)return;
   let c=saved?saved.c.filter(x=>x.time<t0).slice(-count):[],net=0,err=0;
   if(!c.length){net=1;
@@ -1117,8 +1118,8 @@ async function loadOlder(){
   dbg('OLDER +'+add.length+' first='+RAW[0].time)}
  catch(e){olderWait=Date.now()+4e3}
  finally{olderBusy=0;
-  setTimeout(()=>{const r=ts.getVisibleLogicalRange();if(r&&r.from<Math.max(20,(r.to-r.from)*.5))loadOlder()},Math.max(60,olderWait-Date.now()+50))}}   // still near the left edge (a big pinch)? fetch the next piece too
-ts.subscribeVisibleLogicalRangeChange(r=>{if(!r||olderBusy||loading||R.on)return;if(r.from<Math.max(20,(r.to-r.from)*.5))loadOlder()});
+  setTimeout(()=>{const r=ts.getVisibleLogicalRange();if(r&&r.from<Math.max(10,(r.to-r.from)*.2))loadOlder()},Math.max(60,olderWait-Date.now()+50))}}   // still near the left edge (a big pinch)? fetch the next piece too
+ts.subscribeVisibleLogicalRangeChange(r=>{if(!r||olderBusy||loading||R.on)return;if(r.from<Math.max(10,(r.to-r.from)*.2))loadOlder()});
 /* safety net: if the candles ever sit outside the visible price range, switch the price scale back to automatic */
 let lostT=0,lostF=0;
 function isLost(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan.on)||drag||H<60)return false;
