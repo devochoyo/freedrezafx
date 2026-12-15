@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
-  getRedirectResult, signOut
+  getRedirectResult, signOut, signInWithCredential
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
@@ -37,6 +37,27 @@ if (configured) {
   cloud.register = (email, pass) => createUserWithEmailAndPassword(auth, email, pass);
   cloud.reset = (email) => sendPasswordResetEmail(auth, email);
   cloud.google = async () => {
+    // Inside the DrezaFx Android app (which defines window.DrezaNative) Google blocks popups,
+    // so the app does the Google sign-in natively and hands the token back here.
+    // On the normal website window.DrezaNative does not exist, so nothing changes there.
+    if (window.DrezaNative && window.DrezaNative.postMessage) {
+      return new Promise((resolve, reject) => {
+        window.__drezaGoogleResult = async (idToken, accessToken, errMsg) => {
+          window.__drezaGoogleResult = null;
+          if (errMsg || !idToken) {
+            const e = new Error(errMsg || "Google sign-in was cancelled");
+            e.code = errMsg === "cancelled" ? "auth/popup-closed-by-user" : "auth/internal-error";
+            reject(e);
+            return;
+          }
+          try {
+            await signInWithCredential(auth, GoogleAuthProvider.credential(idToken, accessToken || null));
+            resolve();
+          } catch (e) { reject(e); }
+        };
+        window.DrezaNative.postMessage("google");
+      });
+    }
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     try {
