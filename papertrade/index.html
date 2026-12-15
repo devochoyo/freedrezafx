@@ -331,15 +331,36 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
 .wrow{display:flex;gap:10px}.wrow select{flex:1;min-width:0;height:44px;font-size:16px}
 @media(max-width:380px){#bWin{min-width:32px;width:32px;padding:0}}
 @media(max-width:340px){#bWin{display:none}}
+/* ===== desktop header: never scrolls sideways, never overlaps, collapses in stages as the window narrows ===== */
+#tfD,#tfp{display:none}
+@media(min-width:768px) and (min-height:521px){
+#pa #ptop{overflow:hidden;gap:6px;padding:0 12px;height:46px;min-width:0}
+#ptop>*{flex:none}
+#ptop>.sp{flex:1 1 0;min-width:4px}
+#ptop #tfs{display:flex;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+#ptop #tfs::-webkit-scrollbar{display:none}
+#ptop #tfs .b{flex:none;min-width:32px;padding:0 7px}
+#ptop #sb{max-width:170px}#ptop #sb span{overflow:hidden;text-overflow:ellipsis}
+#tfp{position:fixed;top:48px;z-index:60;background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:6px;gap:4px;display:none;grid-template-columns:repeat(4,minmax(46px,1fr));box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#tfp.show{display:grid}
+#tfp .b{height:34px;font-weight:600;border:1px solid var(--bd);padding:0 6px}
+#tfp .b.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+#ptop #tfD{font-weight:700;gap:4px;padding:0 8px}#ptop #tfD i{font-size:14px}
+}
+@media(min-width:768px) and (min-height:521px) and (max-width:1680px){#ptop .logo{display:none}#ptop #bBack .bl{display:none}#ptop #bBack{padding:0}}
+@media(min-width:768px) and (min-height:521px) and (max-width:1560px){#ptop .pbd .dsk,#ptop .fund .dsk{display:none!important}#ptop .pbd .mo,#ptop .fund .mo{display:inline!important}}
+@media(min-width:768px) and (min-height:521px) and (max-width:1440px){#ptop .box.dsk{display:none}}
+@media(min-width:768px) and (min-height:521px) and (max-width:1290px){#ptop #tfs{display:none}#ptop #tfD{display:inline-flex}}
+@media(min-width:768px) and (min-height:521px) and (max-width:900px){#ptop #bFs,#ptop #dot{display:none}#pa #ptop{gap:4px;padding:0 8px}}
 </style></head>
 <body>
 <div id="pa">
  <header id="ptop">
-  <button class="b bk" id="bBack" aria-label="Back to chart"><i class="ph ph-arrow-left"></i><span class="dsk">Chart</span></button>
+  <button class="b bk" id="bBack" aria-label="Back to chart"><i class="ph ph-arrow-left"></i><span class="dsk bl">Chart</span></button>
   <span class="logo dsk">Dreza<span>Fx</span></span>
   <span class="pbd"><span class="dsk">PAPER TRADE</span><span class="mo">PAPER</span></span>
   <button class="b dsk" id="sb" aria-label="Search symbol"><i class="ph ph-magnifying-glass"></i><span>EURUSD</span><i class="ph ph-plus"></i></button>
-  <span class="sep dsk"></span><span id="tfs" class="dsk"></span><span class="sep dsk"></span>
+  <span class="sep dsk"></span><span id="tfs" class="dsk"></span><button class="b dsk" id="tfD" aria-label="Timeframe" aria-haspopup="true"><span>1h</span><i class="ph ph-caret-down"></i></button><span class="sep dsk"></span>
   <button class="b dsk" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b dsk" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button>
   <button class="b" id="bWin" aria-label="Data window" title="Data window"><i class="ph ph-clock"></i></button>
@@ -415,6 +436,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
  </div>
  <div id="dkTab" role="button" aria-label="Show trades panel. Double tap or hold."><span class="gp"></span></div>
 </div>
+<div id="tfp" role="menu" aria-label="Timeframe"></div>
 <div id="tsh"></div>
 <div id="msh"><button class="b" data-m2="tr"><i class="ph ph-list-bullets"></i>Trades</button><button class="b" data-m2="un"><i class="ph ph-arrow-counter-clockwise"></i>Undo</button><button class="b" data-m2="re"><i class="ph ph-arrow-clockwise"></i>Redo</button><button class="b" data-m2="th"><i class="ph ph-moon"></i>Theme</button><button class="b" data-m2="ss"><i class="ph ph-clock-counter-clockwise"></i>Session</button><button class="b" data-m2="wn"><i class="ph ph-clock"></i>Data window</button><button class="b" data-m2="sy"><i class="ph ph-magnifying-glass"></i>Symbol</button><button class="b" data-m2="fs"><i class="ph ph-corners-out"></i>Fullscreen</button></div>
 <div id="fsf"><button class="b" id="fsT" aria-label="Timeframe" aria-haspopup="true"><span>1h</span><i class="ph ph-caret-down"></i></button><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsM" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button><button class="b" id="fsX">Exit</button></div>
@@ -1354,7 +1376,7 @@ const pBtn=()=>{$('#pp i').className='ph ph-'+(playing?'pause':'play')};
 const tfUI=()=>{ mbl();$$('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf==S.tf));
  const active=$('#tfs2 [data-tf].on');if(active)active.scrollIntoView({block:'nearest',inline:innerWidth<=380?'start':'nearest'}); };
 const spUI=()=>$$('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==speed));
-function mbl(){const e=$('#m2s span');if(e)e.textContent=S.sym+' '+S.tf;const f=$('#fsT span');if(f)f.textContent=S.tf}
+function mbl(){const d=$('#tfD span');if(d)d.textContent=S.tf;const e=$('#m2s span');if(e)e.textContent=S.sym+' '+S.tf;const f=$('#fsT span');if(f)f.textContent=S.tf}
 const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;mbl()};
 function theme(){const L=S.theme=='light',g=L?'#f0f3fa':'#1b1f2b',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
@@ -1512,6 +1534,17 @@ renderLists(1);ui(1);requestAnimationFrame(frame);conn();
  $('#fsD').onclick=()=>$('#m2d').click();
  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&B.classList.contains('fs')){B.classList.remove('fs');$('#m2f i').className='ph ph-corners-out'}});
  const mp=$('#m2p'),src=$('#dkP');if(src)new MutationObserver(()=>{mp.textContent=src.textContent;mp.className=src.className}).observe(src,{childList:true,characterData:true,subtree:true});
+})();
+/* ===== desktop header: timeframe dropdown (used when the window is too narrow for the full strip) ===== */
+(function(){const d=$('#tfD'),p=$('#tfp');if(!d||!p)return;
+ p.innerHTML=Object.keys(TF).map(t=>`<button class="b" data-tf="${t}" role="menuitem">${t}</button>`).join('');tfUI();
+ const hide=()=>p.classList.remove('show');
+ d.onclick=e=>{e.stopPropagation();if(p.classList.contains('show')){hide();return}
+  p.classList.add('show');const r=d.getBoundingClientRect();p.style.left=Math.max(6,Math.min(r.left,innerWidth-p.offsetWidth-6))+'px'};
+ p.addEventListener('click',e=>{if(e.target.closest('button'))hide()});
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tfp,#tfD'))hide()});
+ document.addEventListener('keydown',e=>{if(e.key=='Escape')hide()});
+ addEventListener('resize',hide);
 })();
 /* ===== desktop watchlist (right panel): your main-chart watchlist, prices as of the simulated time ===== */
 (function(){const box=$('#pwl');if(!box)return;
