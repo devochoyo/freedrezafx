@@ -473,7 +473,7 @@ async function leg(p,g,days,my,strict){
  try{const c=await phist('frx'+p,g,days,my,strict);if(c.length)return c}catch(e){if(p!='USDSEK')throw e}
  if(p!='USDSEK')throw{message:'No data for '+p};
  const from=new Date(Date.now()-(days+15)*864e5).toISOString().slice(0,10);
- const r=await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=SEK&from='+from);if(!r.ok)throw{message:'No USDSEK data'};
+ const r=await frk('https://api.frankfurter.dev/v2/rates?base=USD&quotes=SEK&from='+from);if(!r.ok)throw{message:'No USDSEK data'};
  return uniq((await r.json()).map(x=>{const v=+x.rate;return{time:Date.parse(x.date)/1e3+864e2,open:v,high:v,low:v,close:v}}))}
 let IXSEED={};   // latest known price of every leg, so a live update never waits for all legs to tick
 async function ihist(def,g,days,my,strict){const pairs=Object.keys(def.w),series={};
@@ -524,10 +524,10 @@ async function older(sym,from,to){
  const pv=ccy.some(ext)?'':'providers=ecb&',noWk=pairs.includes('XAUUSD');
  const day=t=>new Date(t*1e3).toISOString().slice(0,10);
  const q=ccy.filter(c=>c!='USD'),days={},step=4*365*864e2;   // 4-year pieces, each retried, so a long range cannot fail as one big request
- for(let a=from;a<to;a+=step){const b=Math.min(to,a+step);let r;
-  for(let n=0;n<3;n++){r=await fetch(`https://api.frankfurter.dev/v2/rates?${pv}base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`);if(r.ok||r.status<500)break;await wait(1500*(n+1))}
-  if(!r.ok)throw{message:'No older history'};
-  (await r.json()).forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
+ for(let a=Math.floor(from/step)*step;a<to;a+=step){const b=Math.min(to,a+step),url=`https://api.frankfurter.dev/v2/rates?${pv}base=USD&quotes=${q}&from=${day(a)}&to=${day(b)}`,fin=b==a+step;   // fixed 4-year pieces: finished ones never change, so they are saved on the device and downloaded only once
+  let js=fin?await dbGet('frk|'+url):null;
+  if(!js){const r=await frk(url);if(!r.ok)throw{message:'No older history'};js=await r.json();if(fin)dbPut('frk|'+url,js)}
+  js.forEach(x=>(days[x.date]=days[x.date]||{USD:1})[x.quote]=+x.rate)}
  const out=[];let prev=null;
  Object.keys(days).sort().forEach(d=>{const u=days[d],time=Date.parse(d)/1e3,px={};
   pairs.forEach(p=>px[p]=u[p.slice(3)]/u[p.slice(0,3)]);
@@ -536,6 +536,12 @@ async function older(sym,from,to){
   const o=prev==null?v:prev;prev=v;
   out.push({time,open:o,high:Math.max(o,v),low:Math.min(o,v),close:v,ref:1})});
  return out}
+/* Frankfurter allows only a few requests at a time: all calls go one by one, spaced out, and are retried with a pause when it answers 429
+   (a 429 also arrives without the CORS header, so the browser reports it as a CORS error). */
+let frkQ=Promise.resolve();
+function frk(url){const run=async()=>{for(let n=0;n<5;n++){let r=null;try{r=await fetch(url)}catch(e){}
+  if(r&&(r.ok||(r.status<500&&r.status!=429)))return r;await wait(2e3*(n+1)+Math.random()*500)}throw{message:'No older history'}};
+ const p=frkQ.then(()=>wait(400)).then(run);frkQ=p.catch(()=>{});return p}
 function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
