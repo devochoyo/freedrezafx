@@ -126,17 +126,91 @@ function render() {
   </article>`).join("") || `<p class="empty"><i class="ph ph-calendar-blank"></i>${empty}</p>`;
 }
 
+const JBLANKED_KEY = "fjWm1rIPWDYzsNDuKr8dU4gtKy0BiR2x";
+const BLS = {
+  "CPI m/m": ["CUSR0000SA0", "pct", 1],
+  "Core CPI m/m": ["CUSR0000SA0L1E", "pct", 1],
+  "CPI y/y": ["CUUR0000SA0", "pct", 12],
+  "Unemployment Rate": ["LNS14000000", "level"],
+  "Non-Farm Employment Change": ["CES0000000001", "change"],
+  "Average Hourly Earnings m/m": ["CES0500000003", "pct", 1]
+};
+const actuals = read("dzfx.cal.actuals", {});
+const id = e => e.c + "|" + e.n + "|" + Date.parse(e.t);
+const clean = s => String(s).toLowerCase().replace(/[^a-z0-9/]/g, "");
+const pending = e => !e.a && (e.f || e.p) && Date.parse(e.t) < Date.now() - 6e4 && Date.parse(e.t) > Date.now() - 864e5;
+const fill = () => events.forEach(e => { if (actuals[id(e)]) e.a = actuals[id(e)] });
+let checked = 0;
+
+function keep(e, value) {
+  e.a = actuals[id(e)] = value;
+  write("dzfx.cal.actuals", actuals);
+  render();
+}
+
+async function json(url, headers) {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+async function fromJBlanked() {
+  if (JBLANKED_KEY.startsWith("PASTE")) return;
+  for (const source of ["forex-factory", "fxstreet", "mql5"]) {
+    if (!events.some(pending)) return;
+    try {
+      const rows = await json(`https://www.jblanked.com/news/api/${source}/calendar/today/`, { Authorization: "Api-Key " + JBLANKED_KEY });
+      for (const e of events.filter(pending)) {
+        const hit = rows.find(r => r.Currency === e.c && clean(r.Name) === clean(e.n) &&
+          Math.abs(Date.parse(r.Date.replace(/\./g, "-").replace(" ", "T") + "+02:00") - Date.parse(e.t)) <= 36e5);
+        if (!hit || hit.Actual == null || hit.Actual === "" || /not loaded/i.test(hit.Outcome)) continue;
+        const like = String(e.f || e.p);
+        const places = (like.split(".")[1] || "").replace(/\D/g, "").length;
+        const exact = (String(hit.Actual).split(".")[1] || "").length;
+        keep(e, Number(hit.Actual).toFixed(Math.max(places, exact)) + (like.match(/[%KMBT]$/) || [""])[0]);
+      }
+    } catch {}
+    await new Promise(done => setTimeout(done, 1200));
+  }
+}
+
+async function fromBLS() {
+  for (const e of events.filter(e => pending(e) && e.c === "USD" && BLS[e.n])) {
+    const [series, kind, lag] = BLS[e.n];
+    try {
+      const data = (await json("https://api.bls.gov/publicAPI/v1/timeseries/data/" + series)).Results.series[0].data;
+      const released = new Date(e.t);
+      const at = back => {
+        const d = new Date(Date.UTC(released.getUTCFullYear(), released.getUTCMonth() - 1 - back, 1));
+        const row = data.find(r => +r.year === d.getUTCFullYear() && r.period === "M" + String(d.getUTCMonth() + 1).padStart(2, "0"));
+        return row ? Number(row.value) : NaN;
+      };
+      const value = kind === "level" ? at(0).toFixed(1) + "%" : kind === "change" ? Math.round(at(0) - at(1)) + "K" : ((at(0) / at(lag) - 1) * 100).toFixed(1) + "%";
+      if (!value.startsWith("NaN")) keep(e, value);
+    } catch {}
+  }
+}
+
+async function loadActuals() {
+  if (Date.now() - checked < 12e4 || !events.some(pending)) return;
+  checked = Date.now();
+  await fromJBlanked();
+  await fromBLS();
+}
+
 async function load() {
   try {
     const res = await fetch(DATA + "?t=" + Math.floor(Date.now() / 3e5));
     if (!res.ok) throw 0;
     events = await res.json();
     write("dzfx.cal.data", events);
+    fill();
     status = "";
   } catch {
     status = events.length ? "Offline, showing saved news" : "Could not load news";
   }
   render();
+  loadActuals();
 }
 
 function move(n) {
@@ -170,8 +244,10 @@ $("#save").onclick = () => {
 };
 $("#done").onclick = () => $("#ok").close();
 
+fill();
 render();
 load();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load() });
 setInterval(load, 3e5);
 setInterval(() => {
   const now = key(Date.now());
