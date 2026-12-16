@@ -126,7 +126,8 @@ function render() {
   </article>`).join("") || `<p class="empty"><i class="ph ph-calendar-blank"></i>${empty}</p>`;
 }
 
-const JBLANKED_KEY = "fjWm1rIPWDYzsNDuKr8dU4gtKy0BiR2x";
+// Paste your Cloudflare worker link between the quotes, e.g. "https://something.workers.dev"
+const PROXY = "https://drezafx.ochoyomoses.workers.dev/";
 const BLS = {
   "CPI m/m": ["CUSR0000SA0", "pct", 1],
   "Core CPI m/m": ["CUSR0000SA0L1E", "pct", 1],
@@ -154,30 +155,54 @@ async function json(url, headers) {
   return res.json();
 }
 
-async function fromJBlanked() {
-  if (JBLANKED_KEY.startsWith("PASTE")) return;
+const ADJ = { german: "DE", french: "FR", italian: "IT", spanish: "ES" };
+const ALIAS = { germany: "german", france: "french", italy: "italian", spain: "spanish" };
+const STOP = new Set(["s", "p", "a", "the", "of", "and", "flash", "hcob", "global", "au", "jibun", "caixin", "ai", "group", "judo", "bank"]);
+const words = s => String(s).toLowerCase()
+  .replace(/consumer price index/g, "cpi").replace(/producer price index/g, "ppi").replace(/gross domestic product/g, "gdp")
+  .replace(/y\/y/g, "yoy").replace(/m\/m/g, "mom").replace(/q\/q/g, "qoq")
+  .replace(/\((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|q[1-4])\)/g, " ")
+  .replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w && !STOP.has(w)).map(w => ALIAS[w] || w);
+
+function match(e, rows) {
+  const t = Date.parse(e.t), fw = words(e.n), adj = fw.find(w => ADJ[w]), need = fw.filter(w => !ADJ[w]);
+  const found = [];
+  for (const r of rows) {
+    if (r.c !== e.c || Math.abs(r.t - t) > 90 * 6e4) continue;
+    if (adj ? r.cc !== ADJ[adj] : e.c === "EUR" && Object.values(ADJ).includes(r.cc)) continue;
+    const rw = new Set(words(r.n)), cov = need.filter(w => rw.has(w)).length / (need.length || 1);
+    if (cov < 0.75) continue;
+    found.push({ r, score: cov - Math.max(0, rw.size - need.length - (adj ? 1 : 0)) * 0.01 });
+  }
+  found.sort((x, y) => y.score - x.score);
+  if (!found.length || (found[1] && found[1].score === found[0].score && found[1].r.a !== found[0].r.a)) return null;
+  return found[0].r;
+}
+
+function show(e, a) {
+  const like = String(e.f || e.p), suffix = (like.match(/[%KMBT]$/) || [""])[0];
+  let n = Number(a);
+  if (Number.isNaN(n)) return String(a);
+  const base = parseFloat(like);
+  if (suffix === "K" && Math.abs(n) >= 1000 && Math.abs(base) < 1000) n /= 1000;
+  if (suffix === "M" && Math.abs(n) >= 1e6 && Math.abs(base) < 1000) n /= 1e6;
+  const places = (like.split(".")[1] || "").replace(/\D/g, "").length;
+  const exact = Math.min(3, (String(n).split(".")[1] || "").length);
+  return n.toFixed(Math.max(places, exact)) + suffix;
+}
+
+async function fromProxy() {
+  if (!PROXY) return;
   const need = events.filter(pending);
   if (!need.length) return;
-  const iso = ms => new Date(ms).toISOString().slice(0, 10);
-  const times = need.map(e => Date.parse(e.t));
-  const from = iso(Math.min(...times) - 864e5), to = iso(Math.max(...times) + 864e5);
   try {
-    // One request only (free tier allows 1 per 5 min), Forex Factory source to match our feed
-    const rows = await json(`https://www.jblanked.com/news/api/forex-factory/calendar/range/?from=${from}&to=${to}`, { Authorization: "Api-Key " + JBLANKED_KEY });
+    const rows = await json(PROXY);
     for (const e of need) {
-      const hit = rows
-        .filter(r => r.Currency === e.c && clean(r.Name) === clean(e.n) && r.Actual != null && r.Actual !== "" && !/not loaded/i.test(r.Outcome))
-        .map(r => [r, Math.abs(Date.parse(r.Date.replace(/\./g, "-").replace(" ", "T") + "+02:00") - Date.parse(e.t))])
-        .filter(([, d]) => d <= 864e5)
-        .sort((a, b) => a[1] - b[1])[0]?.[0];
-      if (!hit) continue;
-      const like = String(e.f || e.p);
-      const places = (like.split(".")[1] || "").replace(/\D/g, "").length;
-      const exact = (String(hit.Actual).split(".")[1] || "").length;
-      keep(e, Number(hit.Actual).toFixed(Math.max(places, exact)) + (like.match(/[%KMBT]$/) || [""])[0]);
+      const hit = match(e, rows);
+      if (hit) keep(e, show(e, hit.a));
     }
   } catch (err) {
-    status = "Actuals unavailable (" + (err.message === "Failed to fetch" ? "blocked by browser/CORS" : err.message) + ")";
+    status = "Actuals unavailable (" + (err.message === "Failed to fetch" ? "network" : err.message) + ")";
     render();
   }
 }
@@ -202,7 +227,7 @@ async function fromBLS() {
 async function loadActuals() {
   if (Date.now() - checked < 12e4 || !events.some(pending)) return;
   checked = Date.now();
-  await fromJBlanked();
+  await fromProxy();
   await fromBLS();
 }
 
