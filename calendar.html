@@ -138,7 +138,7 @@ const BLS = {
 const actuals = read("dzfx.cal.actuals", {});
 const id = e => e.c + "|" + e.n + "|" + Date.parse(e.t);
 const clean = s => String(s).toLowerCase().replace(/[^a-z0-9/]/g, "");
-const pending = e => !e.a && (e.f || e.p) && Date.parse(e.t) < Date.now() - 6e4 && Date.parse(e.t) > Date.now() - 864e5;
+const pending = e => !e.a && (e.f || e.p) && Date.parse(e.t) < Date.now() - 6e4 && Date.parse(e.t) > Date.now() - 14 * 864e5;
 const fill = () => events.forEach(e => { if (actuals[id(e)]) e.a = actuals[id(e)] });
 let checked = 0;
 
@@ -156,21 +156,29 @@ async function json(url, headers) {
 
 async function fromJBlanked() {
   if (JBLANKED_KEY.startsWith("PASTE")) return;
-  for (const source of ["forex-factory", "fxstreet", "mql5"]) {
-    if (!events.some(pending)) return;
-    try {
-      const rows = await json(`https://www.jblanked.com/news/api/${source}/calendar/today/`, { Authorization: "Api-Key " + JBLANKED_KEY });
-      for (const e of events.filter(pending)) {
-        const hit = rows.find(r => r.Currency === e.c && clean(r.Name) === clean(e.n) &&
-          Math.abs(Date.parse(r.Date.replace(/\./g, "-").replace(" ", "T") + "+02:00") - Date.parse(e.t)) <= 36e5);
-        if (!hit || hit.Actual == null || hit.Actual === "" || /not loaded/i.test(hit.Outcome)) continue;
-        const like = String(e.f || e.p);
-        const places = (like.split(".")[1] || "").replace(/\D/g, "").length;
-        const exact = (String(hit.Actual).split(".")[1] || "").length;
-        keep(e, Number(hit.Actual).toFixed(Math.max(places, exact)) + (like.match(/[%KMBT]$/) || [""])[0]);
-      }
-    } catch {}
-    await new Promise(done => setTimeout(done, 1200));
+  const need = events.filter(pending);
+  if (!need.length) return;
+  const iso = ms => new Date(ms).toISOString().slice(0, 10);
+  const times = need.map(e => Date.parse(e.t));
+  const from = iso(Math.min(...times) - 864e5), to = iso(Math.max(...times) + 864e5);
+  try {
+    // One request only (free tier allows 1 per 5 min), Forex Factory source to match our feed
+    const rows = await json(`https://www.jblanked.com/news/api/forex-factory/calendar/range/?from=${from}&to=${to}`, { Authorization: "Api-Key " + JBLANKED_KEY });
+    for (const e of need) {
+      const hit = rows
+        .filter(r => r.Currency === e.c && clean(r.Name) === clean(e.n) && r.Actual != null && r.Actual !== "" && !/not loaded/i.test(r.Outcome))
+        .map(r => [r, Math.abs(Date.parse(r.Date.replace(/\./g, "-").replace(" ", "T") + "+02:00") - Date.parse(e.t))])
+        .filter(([, d]) => d <= 864e5)
+        .sort((a, b) => a[1] - b[1])[0]?.[0];
+      if (!hit) continue;
+      const like = String(e.f || e.p);
+      const places = (like.split(".")[1] || "").replace(/\D/g, "").length;
+      const exact = (String(hit.Actual).split(".")[1] || "").length;
+      keep(e, Number(hit.Actual).toFixed(Math.max(places, exact)) + (like.match(/[%KMBT]$/) || [""])[0]);
+    }
+  } catch (err) {
+    status = "Actuals unavailable (" + (err.message === "Failed to fetch" ? "blocked by browser/CORS" : err.message) + ")";
+    render();
   }
 }
 
@@ -247,8 +255,6 @@ $("#done").onclick = () => $("#ok").close();
 fill();
 render();
 load();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load() });
-setInterval(load, 3e5);
 setInterval(() => {
   const now = key(Date.now());
   if (day === today) day = now;
