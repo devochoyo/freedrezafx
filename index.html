@@ -101,7 +101,7 @@ body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 #bot{display:none}
 #nav{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--bd);background:var(--bg);z-index:30}
 #nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--mu)}
-#nav button.on{color:var(--ac)}#nav i{font-size:22px}#nav .ci{width:22px;height:22px;display:block}
+#nav button[hidden]{display:none}#nav button.on{color:var(--ac)}#nav i{font-size:22px}#nav .ci{width:22px;height:22px;display:block}
 #wl,.pane{position:fixed;inset:0 0 calc(56px + env(safe-area-inset-bottom)) 0;z-index:20;transform:none;width:auto;max-height:none;border-radius:0;border:0;background:var(--bg)}
 #wl{display:none}body.t-wl #wl{display:block}
 #top{display:none}#left{display:none}body.tools #left{display:flex}
@@ -232,7 +232,8 @@ body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-r
   <button class="b" id="bUn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
   <button class="b" id="bRe" aria-label="Redo"><i class="ph ph-arrow-clockwise"></i></button></span>
   <span class="sp"></span><span id="dot" title="Connection"></span>
-  <span class="grp"><button class="b dsk" id="bCk" aria-label="Trading checklist" title="Trading checklist"><i class="ph ph-list-checks"></i></button>
+  <span class="grp"><a class="b dsk" id="bCal" href="calendar.html" aria-label="Economic calendar" title="Economic calendar" style="color:inherit;text-decoration:none"><i class="ph ph-calendar-dots"></i></a>
+  <button class="b dsk" id="bCk" aria-label="Trading checklist" title="Trading checklist"><i class="ph ph-list-checks"></i></button>
   <button class="b dsk" id="bTr" aria-label="Trade log" title="Trade log"><i class="ph ph-notebook"></i></button>
   <button class="b dsk" id="bSt" aria-label="Settings" title="Settings"><i class="ph ph-gear"></i></button>
   <button class="b dsk" id="bCam" aria-label="Screenshot" title="Screenshot"><i class="ph ph-camera"></i></button></span>
@@ -287,7 +288,8 @@ body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-r
  <button data-t="wl"><i class="ph ph-list-bullets"></i>Watchlist</button>
  <button data-t="ch"><svg class="ci" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 14v3M17 6v3M17 18v3"/><rect x="4.5" y="6" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1"/></svg>Chart</button>
  <button data-t="ck"><i class="ph ph-list-checks"></i>Checklist</button>
- <button data-t="st"><i class="ph ph-gear"></i>Settings</button>
+ <button data-t="st" hidden><i class="ph ph-gear"></i>Settings</button>
+ <button id="nCal"><i class="ph ph-calendar-dots"></i>Calendar</button>
 </nav>
 <section class="pane" id="ck"><h3><span>Trading checklist</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3><div id="ckb"></div></section>
 <section class="pane" id="tr"><h3><span>Trade log</span><button class="b cl" data-t="ch" aria-label="Close"><i class="ph ph-x"></i></button></h3><div id="trb"></div></section>
@@ -1198,6 +1200,7 @@ function tab(t){['wl','ch','tr','st','ck'].forEach(x=>document.body.classList.re
  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='tr')rTR();if(t=='ck')rCK()}
 $$('[data-t]').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 $('#bTr').onclick=()=>tab('tr');
+$('#nCal').onclick=()=>location.href='calendar.html';
 /* ===== TRADING CHECKLIST (every trader writes their own plan; tick each step; it starts fresh every new day, or tap Reset for the next trade) ===== */
 let CK=ls.g('ck',{d:'',c:[]}),CKE=null;   // CKE: the plan while you are editing it (null = not editing)
 const ckDay=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},CKMAX=30;

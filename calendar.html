@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Economic calendar | DrezaFx</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<style>
+:root{--bg:#131722;--pn:#1c2030;--bd:#2a2e39;--tx:#d1d4dc;--mu:#9aa0ad;--ac:#10b981;--hi:#ef5350;--md:#f59e0b;color-scheme:dark}
+:root.light{--bg:#fff;--pn:#f0f3fa;--bd:#dfe3ec;--tx:#131722;--mu:#5d6475;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+main,header{max-width:720px;margin:auto}
+header{display:flex;align-items:center;gap:6px;padding:12px 0;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--bd)}
+button,a.b{font:inherit;color:inherit;background:none;border:0;border-radius:8px;min-width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;cursor:pointer;text-decoration:none}
+button:hover,a.b:hover{background:var(--pn)}
+#day{font-weight:600}
+#date{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;left:60px;bottom:0}
+.sp{flex:1}
+#info{color:var(--mu);font-size:13px;padding:10px 0}
+.ev{display:grid;grid-template-columns:68px 1fr auto;gap:10px;padding:14px 0;border-bottom:1px solid var(--bd)}
+.ev.past{opacity:.6}
+time{color:var(--mu);font-variant-numeric:tabular-nums}
+.ev b{font-weight:600}
+.ev small{display:block;color:var(--mu);margin-top:2px}
+.High{color:var(--hi)}.Medium{color:var(--md)}
+.empty{text-align:center;color:var(--mu);padding:56px 12px}
+dialog{background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(420px,92vw);padding:18px}
+dialog::backdrop{background:#0009}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:52vh;overflow:auto;margin:12px 0}
+label{display:flex;gap:10px;align-items:center;padding:9px;border-radius:8px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ac)}
+.row{display:flex;justify-content:flex-end;gap:8px}
+.go{background:var(--ac);color:#06251b;font-weight:600;padding:0 18px}
+.go:hover{background:var(--ac);filter:brightness(1.08)}
+#ok{text-align:center}
+#ok i{font-size:44px;color:var(--ac)}
+#ok p{margin:8px 0 16px}
+</style>
+</head>
+<body>
+<header>
+  <a class="b" href="index.html" aria-label="Back to chart"><i class="ph ph-arrow-left"></i></a>
+  <button id="prev" aria-label="Previous day"><i class="ph ph-caret-left"></i></button>
+  <button id="day" aria-label="Choose date"><span></span><i class="ph ph-caret-down"></i></button>
+  <input id="date" type="date" tabindex="-1">
+  <button id="next" aria-label="Next day"><i class="ph ph-caret-right"></i></button>
+  <span class="sp"></span>
+  <button id="add" aria-label="Choose pairs"><i class="ph ph-plus"></i></button>
+</header>
+<main>
+  <p id="info" aria-live="polite"></p>
+  <div id="events"><p class="empty">Loading news…</p></div>
+</main>
+<dialog id="pick">
+  <h3>Currency pairs</h3>
+  <div id="list"></div>
+  <div class="row"><button id="cancel">Cancel</button><button class="go" id="save">Add</button></div>
+</dialog>
+<dialog id="ok">
+  <i class="ph ph-check-circle"></i>
+  <p></p>
+  <button class="go" id="done">Done</button>
+</dialog>
+<script>
+const $ = s => document.querySelector(s);
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const DATA = "https://raw.githubusercontent.com/devochoyo/freedrezafx/calendar-data/calendar.json";
+const PAIRS = "EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURGBP EURJPY EURCHF EURAUD EURCAD EURNZD GBPJPY GBPCHF GBPAUD GBPCAD GBPNZD AUDJPY AUDCHF AUDCAD AUDNZD NZDJPY NZDCHF NZDCAD CADJPY CADCHF CHFJPY XAUUSD BTCUSD".split(" ");
+const key = d => new Date(d).toLocaleDateString("en-CA");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let events = read("dzfx.cal.data", []), pairs = read("dzfx.cal.pairs", []), today = key(Date.now()), day = today, status = "";
+
+if (read("dzfx.s", {}).theme === "light") document.documentElement.classList.add("light");
+
+function render() {
+  const date = new Date(day + "T12:00");
+  $("#day span").textContent = day === today ? "Today" : date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  $("#date").value = day;
+  $("#info").textContent = [Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " "), pairs.join(", "), status].filter(Boolean).join(" · ");
+  const wanted = new Set(pairs.flatMap(p => [p.slice(0, 3), p.slice(3)]));
+  const list = events.filter(e => key(e.t) === day && wanted.has(e.c)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  const empty = !pairs.length ? "Tap + to choose the pairs you want to watch." : !events.length ? "No calendar data yet." : "No medium or high impact news for your pairs on this day.";
+  $("#events").innerHTML = list.map(e => `<article class="ev${Date.parse(e.t) < Date.now() ? " past" : ""}">
+    <time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+    <div><b>${esc(e.c)} ${esc(e.n)}</b><small>Forecast ${esc(e.f || "n/a")} &nbsp; Previous ${esc(e.p || "n/a")}</small></div>
+    <span class="${esc(e.i)}">${esc(e.i)}</span></article>`).join("") || `<p class="empty">${empty}</p>`;
+}
+
+async function load() {
+  try {
+    const res = await fetch(DATA + "?t=" + Math.floor(Date.now() / 3e5));
+    if (!res.ok) throw 0;
+    events = await res.json();
+    write("dzfx.cal.data", events);
+    status = "";
+  } catch {
+    status = events.length ? "Offline, showing saved news" : "Could not load news";
+  }
+  render();
+}
+
+function move(n) {
+  const d = new Date(day + "T12:00");
+  d.setDate(d.getDate() + n);
+  day = key(d);
+  render();
+}
+
+$("#prev").onclick = () => move(-1);
+$("#next").onclick = () => move(1);
+$("#day").onclick = () => { try { $("#date").showPicker() } catch { $("#date").click() } };
+$("#date").onchange = e => { day = e.target.value || today; render() };
+$("#add").onclick = () => {
+  $("#list").innerHTML = PAIRS.map(p => `<label><input type="checkbox" value="${p}"${pairs.includes(p) ? " checked" : ""}>${p.slice(0, 3)}/${p.slice(3)}</label>`).join("");
+  $("#pick").showModal();
+};
+$("#cancel").onclick = () => $("#pick").close();
+$("#save").onclick = () => {
+  pairs = [...document.querySelectorAll("#list :checked")].map(i => i.value);
+  write("dzfx.cal.pairs", pairs);
+  $("#pick").close();
+  $("#ok p").textContent = pairs.length ? `${pairs.length} pair${pairs.length > 1 ? "s" : ""} added successfully.` : "All pairs removed.";
+  $("#ok").showModal();
+  render();
+};
+$("#done").onclick = () => $("#ok").close();
+
+render();
+load();
+setInterval(load, 3e5);
+setInterval(() => {
+  const now = key(Date.now());
+  if (day === today) day = now;
+  today = now;
+  render();
+}, 6e4);
+</script>
+</body>
+</html>

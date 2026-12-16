@@ -1,0 +1,25 @@
+name: Economic calendar data
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/calendar.yml", "scripts/calendar.js"]
+permissions:
+  contents: write
+concurrency: calendar
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch origin calendar-data && git show origin/calendar-data:calendar.json > calendar.json || echo "[]" > calendar.json
+          node scripts/calendar.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan data
+          git rm -rfq --cached .
+          git add -f calendar.json
+          git commit -qm "Update economic calendar data"
+          git push -f origin data:calendar-data
