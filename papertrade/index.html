@@ -1414,7 +1414,7 @@ $('#nx').onclick=()=>{if(!ready_)return;const g=TF[S.tf];simT=isBuilt(S.tf,S.sym
 $('#spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=S.sp=+b.dataset.s;spUI();persist()};
 $('#bBack').onclick=()=>{persist();(cloud?cloud.flush():Promise.resolve()).then(()=>{location.href='../'})};
 $('#bTh').onclick=$('#m2t').onclick=()=>{S.theme=S.theme=='light'?'dark':'light';persist();theme()};
-$('#bFs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+const land=()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}},unland=()=>{try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}};$('#bFs').onclick=()=>{try{if(document.fullscreenElement){unland();document.exitFullscreen()}else document.documentElement.requestFullscreen().then(land).catch(()=>{})}catch(e){}};
 $('#m2d').onclick=()=>{const on=document.body.classList.toggle('tools');$('#m2d').classList.toggle('on',on);if(!on)setTool(null)};
 /* ----- trade dock on phones: tap = open / close the list · double tap or long press = hide / show the whole dock · swipe = list / hide ----- */
 (function(){const dk=$('#dkx'),vib=()=>{try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}};
@@ -1529,10 +1529,10 @@ renderLists(1);ui(1);requestAnimationFrame(frame);conn();
   if(a=='tr')trades();else if(a=='un')undo();else if(a=='re')redo();else if(a=='th')$('#m2t').click();else if(a=='ss')$('#clk').click();else if(a=='wn')$('#bWin').click();else if(a=='sy')openM();else if(a=='fs')fs(1)});
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tsh,#msh,#m2s,#fsT,#m2m,#fsM,#tM'))hide();if(dk.classList.contains('show')&&!e.target.closest('#dock,#msh,#m2m,#fsM,#tM')){dk.classList.remove('show')}});
  const fs=on=>{B.classList.toggle('fs',on);$('#m2f i').className='ph ph-corners-'+(on?'in':'out');hide();
-  try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(e){}};
+  try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().then(land).catch(()=>{});else if(!on){unland();if(document.fullscreenElement)document.exitFullscreen()}}catch(e){}};
  $('#m2f').onclick=()=>fs(1);$('#fsX').onclick=()=>fs(0);
  $('#fsD').onclick=()=>$('#m2d').click();
- document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&B.classList.contains('fs')){B.classList.remove('fs');$('#m2f i').className='ph ph-corners-out'}});
+ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&B.classList.contains('fs')){unland();B.classList.remove('fs');$('#m2f i').className='ph ph-corners-out'}});
  const mp=$('#m2p'),src=$('#dkP');if(src)new MutationObserver(()=>{mp.textContent=src.textContent;mp.className=src.className}).observe(src,{childList:true,characterData:true,subtree:true});
 })();
 /* ===== desktop header: timeframe dropdown (used when the window is too narrow for the full strip) ===== */
