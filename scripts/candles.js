@@ -123,6 +123,14 @@ function mock(sym, fromSec, toSec) {
   return out;
 }
 
+/* Dukascopy also sends the closed weekend hours as flat candles (open = high = low = close). They are not real trading, so they are removed. */
+const isFlat = c => c[1] === c[2] && c[2] === c[3] && c[3] === c[4];
+const weekendFlat = c => {
+  if (!isFlat(c)) return false;
+  const d = new Date(c[0] * 1e3), w = d.getUTCDay(), h = d.getUTCHours();
+  return w === 6 || (w === 5 && h >= 21) || (w === 0 && h < 21);
+};
+
 /* ---- daily candles from 1 hour candles ---- */
 function toDaily(h1) {
   const out = [];
@@ -137,10 +145,10 @@ const mergeRows = (a, b) => { const m = new Map(a.map(r => [r[0], r])); b.forEac
 
 async function update(sym) {
   const hFile = path.join(OUT, "h1", sym + ".json"), dFile = path.join(OUT, "d1", sym + ".json");
-  const h1Old = readRows(hFile), d1Old = readRows(dFile), t = now();
+  const h1Old = readRows(hFile).filter(c => !weekendFlat(c)), d1Old = readRows(dFile).filter(c => !isFlat(c)), t = now();
   const fromH = h1Old.length && d1Old.length ? h1Old[h1Old.length - 1][0] - 3 * 86400 : Date.UTC(FROM_YEAR, 0, 1) / 1e3;
   let fresh = await download(sym, fromH, t);
-  fresh = fresh.filter(c => c[0] + 3600 <= t);               // only finished hours
+  fresh = fresh.filter(c => c[0] + 3600 <= t && !weekendFlat(c));   // only finished hours, no flat weekend hours
   if (!fresh.length && !h1Old.length) throw new Error("no candles");
   // hourly: keep the last H1_YEARS years
   const keepFrom = t - H1_YEARS * 365 * 86400;
