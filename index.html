@@ -476,7 +476,27 @@ async function findAV(){
 /* Deriv can add a bogus first candle whose time is off the grid (it creeps forward with the clock while the market is closed, and each sync then left a copy behind).
    Real candles all sit on the same grid as the newest one, so anything off that grid is dropped. */
 function onGrid(a,g){if(!a.length||!g)return a;const ph=a[a.length-1].time%g;return a.filter(x=>x.time%g===ph)}
-async function hist(sym,g,days,my,strict){return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my,strict):phist(CAT[sym].d,g,days,my,strict)}
+/* ===== FREE CANDLE FILES (made by the GitHub Action scripts/candles.js and kept on the branch candle-data) =====
+   Old candles come from these small files, so Deriv is only asked for the newest part and its rate limit is rarely reached.
+   h1 = 1 hour candles of the last years, d1 = daily candles (cut at 17:00 New York) from 2005. Forex and gold only.
+   If a file is missing or cannot be loaded, everything works exactly as before. A file is kept on the device for 6 hours. */
+const CND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/candle-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@candle-data/'],STM={},STX={};
+function statDec(j){const m=Math.pow(10,j.p);let t=0;return j.c.map(r=>{t+=r[0];const o=r[1];return{time:t,open:o/m,high:(o+r[2])/m,low:(o+r[3])/m,close:(o+r[4])/m}})}
+async function statGet(sym,kind){
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const k=kind+'|'+sym;if(STM[k])return STM[k];if(STX[k]&&Date.now()<STX[k])return null;
+ const key='stat|'+k,sv=await dbGet(key);
+ if(sv&&sv.c&&sv.c.length&&Date.now()-sv.at<6*36e5)return STM[k]=sv.c;
+ let miss=0;
+ for(const base of CND){try{const r=await fetch(base+kind+'/'+sym+'.json',{cache:'no-cache'});if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return STM[k]=c}}catch(e){}}
+ if(sv&&sv.c&&sv.c.length)return STM[k]=sv.c;
+ STX[k]=Date.now()+(miss?60:10)*6e4;return null}
+async function hist(sym,g,days,my,strict){
+ if(g==3600&&days>5){try{const s=await statGet(sym,'h1');if(s&&s.length){const now=Date.now()/1e3,last=s[s.length-1].time;
+   if(now-last<30*864e2){const base=s.filter(c=>c.time>=now-days*864e2);let tail=[];
+    try{tail=await phist(CAT[sym].d,g,Math.ceil((now-last)/864e2)+2,my,strict)}catch(e){}   // only the newest part comes from Deriv
+    if(gone(my))return[];return merge(base,tail)}}}catch(e){}}
+ return CAT[sym].idx?ihist(CAT[sym].idx,g,days,my,strict):phist(CAT[sym].d,g,days,my,strict)}
 async function phist(code,g,days,my,strict){const min=Date.now()/1e3-days*864e2;let out=[],end='latest';
  const count=Math.min(5000,Math.ceil(days*864e2/g)+2);
  for(let i=0;i<40;i++){if(gone(my))return out;let r;
@@ -545,6 +565,7 @@ const dbPut=(k,v)=>idb.then(db=>{try{if(db)db.transaction('c','readwrite').objec
 function merge(a,b){const m=new Map(a.map(c=>[c.time,c]));b.forEach(c=>m.set(c.time,c));return[...m.values()].sort((x,y)=>x.time-y.time)}
 /* older daily history from ECB reference rates (one rate a day: normal colours, no real wicks) */
 async function older(sym,from,to){
+ try{const s=await statGet(sym,'d1');if(s&&s.length){const r=s.filter(c=>c.time>=from&&c.time+864e2<=to);if(r.length)return r}}catch(e){}   // real daily candles from the free candle files first
  const def=CAT[sym].idx,pairs=def?Object.keys(def.w):[sym],ccy=[...new Set(pairs.flatMap(p=>[p.slice(0,3),p.slice(3)]))];
  const ext=c=>c=='XAU'||c=='BTC';   // gold and bitcoin come from Frankfurter's blended feed (ECB has no gold or bitcoin)
  if(!ccy.every(c=>CN[c]||c=='SEK'||ext(c)))return[];
@@ -1134,6 +1155,7 @@ async function loadOlder(){
   const count=Math.min(1000,Math.ceil(Math.max(span*1.2,150)*Math.max(1,iv()/g)));   // about one screen of the viewed timeframe (never more than 1000 candles), to save data
   const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),saved=await dbGet(store);if(gone(my)||key!=shown)return;
   let c=saved?saved.c.filter(x=>x.time<t0).slice(-count):[],net=0,err=0;
+  if(!c.length&&g==3600){try{const sf=await statGet(sym,'h1');if(gone(my)||key!=shown)return;if(sf)c=sf.filter(x=>x.time<t0).slice(-count)}catch(e){}}   // older hourly candles from the free candle files, no Deriv request
   if(!c.length){net=1;
    try{const r=await send({ticks_history:def.d,style:'candles',granularity:g,end:t0-1,count},2e4);
     c=onGrid((r.candles||[]).map(x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close})),g).filter(x=>x.time<t0)}catch(e){err=1}
