@@ -335,6 +335,12 @@ window.__boot=()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const TF={'1m':60,'3m':180,'5m':300,'10m':600,'15m':900,'30m':1800,'1h':3600,'2h':7200,'4h':14400,'8h':28800,'1D':86400,'1W':86400,'1M':86400,'1Y':86400};
 const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candles
+/* ================================================================================
+ * START OF PROTECTED SECTION: TRADINGVIEW TIMEFRAME ALIGNMENT AND HOURLY HISTORY
+ * NO AI TOOL IS ALLOWED TO MODIFY, REFORMAT, RENAME, REMOVE OR "IMPROVE" THIS SECTION.
+ * This section makes the candles match TradingView 100%. It must remain UNCHANGED.
+ * Any change made to it by any AI tool is a PUNISHABLE OFFENSE.
+ * ================================================================================ */
 /* TradingView-style forex bars: 2h/4h/8h candles are built from 1h candles and anchored to the 17:00 New York open (22:00 UTC in winter, 21:00 UTC in summer), like TradingView. Deriv's own 4h candles are cut at 00:00/04:00/08:00 UTC, which gives different highs, lows and wicks. Only real forex/metal pairs (frx...) use this; crypto, synthetics and indices keep the exchange grid. */
 const TVAG={'2h':7200,'4h':14400,'8h':28800};
 const TVDAY={'1D':1,'1W':1,'1M':1,'1Y':1};   // daily and longer bars: also anchored to 17:00 New York (week = Sunday 17:00 NY, month/year by trading date)
@@ -359,6 +365,9 @@ async function hrs(sym,days,my,strict){const st=sym+'|3600'+(sym=='XAUUSD'||sym=
  if(c.length&&sv.days>=days){const f=await hist(sym,3600,Math.ceil((now-c[c.length-1].time)/864e2)+4,my,strict);if(gone(my))return[];c=merge(c,f.slice(1))}
  else{const f=await hist(sym,3600,days,my,strict);if(gone(my))return[];c=merge(c,f)}
  dbPut(st,{c,days:Math.max(days,sv?sv.days:0)});return c.filter(x=>x.time>=now-(days+2)*864e2)}
+/* ================================================================================
+ * END OF PROTECTED SECTION: TRADINGVIEW TIMEFRAME ALIGNMENT AND HOURLY HISTORY. Do not change anything above this line that belongs to it.
+ * ================================================================================ */
 const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id='];
 const CN={EUR:'Euro',GBP:'British Pound',USD:'U.S. Dollar',JPY:'Japanese Yen',AUD:'Australian Dollar',CAD:'Canadian Dollar',CHF:'Swiss Franc',NZD:'New Zealand Dollar',SEK:'Swedish Krona',NOK:'Norwegian Krone',PLN:'Polish Zloty',MXN:'Mexican Peso',SGD:'Singapore Dollar',ZAR:'South African Rand',TRY:'Turkish Lira',HKD:'Hong Kong Dollar',CNH:'Chinese Yuan (offshore)',DKK:'Danish Krone',CZK:'Czech Koruna',HUF:'Hungarian Forint',ILS:'Israeli Shekel',THB:'Thai Baht',XAU:'Gold',XAG:'Silver',XPD:'Palladium',XPT:'Platinum'};
 const CAT={};
@@ -516,9 +525,18 @@ function wk(a){if(!EST_WICKS||!a.length||!a.some(c=>c.ref))return a;
   return Object.assign({},c,{high:Math.max(c.open,c.close)+ru*m*r(1),low:Math.min(c.open,c.close)-rd*m*r(2),est:1})})}
 /* sorted oldest to newest, one candle per time */
 function uniq(a){a.sort((x,y)=>x.time-y.time);return a.filter((c,i)=>!i||c.time!==a[i-1].time)}
+/* ================================================================================
+ * START OF PROTECTED SECTION: CANDLE BUILDER agg()
+ * NO AI TOOL IS ALLOWED TO MODIFY, REFORMAT, RENAME, REMOVE OR "IMPROVE" THIS SECTION.
+ * This section makes the candles match TradingView 100%. It must remain UNCHANGED.
+ * Any change made to it by any AI tool is a PUNISHABLE OFFENSE.
+ * ================================================================================ */
 function agg(a){const o=[],tf=S.tf;a.forEach(c=>{const d=new Date(c.time*1e3);
  const w=isTV(tf)?(TVAG[tf]?tvB(c.time,TVAG[tf]):tvBar(c.time,tf)):tf=='1M'?Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1e3:tf=='1Y'?Date.UTC(d.getUTCFullYear(),0,1)/1e3:c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close;if(!c.ref)delete l.ref}else o.push(Object.assign({},c,{time:w}))});return o}
+/* ================================================================================
+ * END OF PROTECTED SECTION: CANDLE BUILDER agg(). Do not change anything above this line that belongs to it.
+ * ================================================================================ */
 /* ===== SAVED CANDLES (IndexedDB) ===== */
 const idb=new Promise(res=>{try{const q=indexedDB.open('dzfx-candles',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>res(q.result);q.onerror=q.onblocked=()=>res(null)}catch(e){res(null)}});
 const dbGet=k=>idb.then(db=>new Promise(res=>{if(!db)return res(null);try{const q=db.transaction('c').objectStore('c').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}}));
@@ -711,6 +729,12 @@ setInterval(()=>{if(ok&&!PF.run&&!document.hidden)pfGo()},1e4);
 const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif',fontSize:11},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},rightPriceScale:{scaleMargins:{top:.08,bottom:.06}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:3}});
 /* how many candles to show when a chart opens: about 7 pixels each, so candles stay thick enough to read */
 const vb=()=>Math.max(25,Math.min(120,Math.round(((cvEl.clientWidth||400)-62)/7)-6));
+/* ================================================================================
+ * START OF PROTECTED SECTION: TRADINGVIEW STYLE CANDLE DRAWING
+ * NO AI TOOL IS ALLOWED TO MODIFY, REFORMAT, RENAME, REMOVE OR "IMPROVE" THIS SECTION.
+ * This section makes the candles match TradingView 100%. It must remain UNCHANGED.
+ * Any change made to it by any AI tool is a PUNISHABLE OFFENSE.
+ * ================================================================================ */
 /* ===== TRADINGVIEW STYLE CANDLES =====
    The chart library draws candles with thick wicks and no gaps. Here the library's own candles are made invisible (they still
    give the price line, price label and all the coordinates) and the candles are drawn again below (tvDraw) with 1 pixel wicks,
@@ -742,6 +766,9 @@ function tvDraw(t){if(!TVC)return;try{t.useBitmapCoordinateSpace(sc=>{
    const cx=Math.round(x*hr),top=Math.min(yo,yc),bot=Math.max(yo,yc);
    g.fillRect(cx-Math.floor(ww/2),yh,ww,Math.max(1,yl-yh));
    g.fillRect(cx-Math.floor(bw/2),top,bw,Math.max(1,bot-top))}})})}catch(e){tvOff()}}
+/* ================================================================================
+ * END OF PROTECTED SECTION: TRADINGVIEW STYLE CANDLE DRAWING. Do not change anything above this line that belongs to it.
+ * ================================================================================ */
 function theme(){const L=S.theme=='light',g=L?'#f0f3fa':'#1b1f2b',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
  $('#bTh i').className='ph ph-'+(L?'sun':'moon')}
@@ -1338,8 +1365,17 @@ const MTF=['1m','5m','15m','30m','1h','4h','1D','1W'];
 const MUL={on:0,P:[],cols:2,subAt:0,st:0,c:1,rhAll:ls.g('mulh',{})};
 const pL=matchMedia('(orientation:landscape) and (max-height:520px)');   // phone held sideways
 const mSyms=()=>Object.keys(CAT).filter(k=>!CAT[k].idx&&has(k,AV));
+/* ================================================================================
+ * START OF PROTECTED SECTION: MULTI CHART CANDLE BUILDER mAgg()
+ * NO AI TOOL IS ALLOWED TO MODIFY, REFORMAT, RENAME, REMOVE OR "IMPROVE" THIS SECTION.
+ * This section makes the candles match TradingView 100%. It must remain UNCHANGED.
+ * Any change made to it by any AI tool is a PUNISHABLE OFFENSE.
+ * ================================================================================ */
 function mAgg(a,tf,sym){const o=[];a.forEach(c=>{const d=new Date(c.time*1e3),w=isTV(tf,sym)?(TVAG[tf]?tvB(c.time,TVAG[tf]):tvBar(c.time,tf)):tf=='1W'?c.time-c.time%864e2-((d.getUTCDay()+6)%7)*864e2:c.time,l=o[o.length-1];
  if(l&&l.time==w){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push(Object.assign({},c,{time:w}))});return o}
+/* ================================================================================
+ * END OF PROTECTED SECTION: MULTI CHART CANDLE BUILDER mAgg(). Do not change anything above this line that belongs to it.
+ * ================================================================================ */
 const mCols=()=>{const n=MUL.P.length;if(pL.matches)return n<=1?1:2;if(isMob())return 1;const c=MUL.cols;return Math.max(1,c==4?n:Math.min(c,n))};   // phone: sideways fits 2 across, upright is one per column
 function mSave(){ls.s('mul',{c:MUL.cols,p:MUL.P.map(p=>({s:p.sym,t:p.tf}))})}
 function mDefaults(){MUL.cols=isMob()?1:2;const saved=ls.g('mul',null);if(saved&&Array.isArray(saved.p)&&saved.p.length){if([1,2,4].includes(saved.c)&&!(isMob()&&saved.c>2))MUL.cols=saved.c;
