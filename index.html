@@ -221,6 +221,7 @@ body.fs.mulon #mbar{min-height:44px;padding-top:calc(6px + env(safe-area-inset-t
 @media(orientation:landscape) and (max-height:520px){
 body.fs.mulon #fsf{top:3px}body.fs.mulon #fsf .b{height:26px}
 body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-right:130px}}
+@media(orientation:landscape) and (max-height:520px){#pz{top:auto;bottom:84px}}body.fs #pz{top:auto;bottom:84px}   /* sideways phone and fullscreen: free pinch sits above the latest arrow, away from the replay buttons */
 </style></head>
 <body class="t-ch">
 <div id="app">
@@ -1228,12 +1229,13 @@ cvEl.addEventListener('dblclick',()=>{if(SEL&&SEL.sl==null)$('#fbT').focus()});
 function setTool(t){tool=t||null;if(!t)tmp=null;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==(tool||'')));cvEl.style.cursor=tool||R.pick?'crosshair':''}
 /* ===== REPLAY ===== */
 const R={on:0,i:0,ts:0,play:0,sp:1,pick:0,tm:null,wait:0,back:0};   // wait: replay is on but the history is still downloading
-function rpStart(i){if(!D[i])return;R.on=1;R.wait=0;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();ts.scrollToRealTime()}
+function rpSv(){ls.s('rp',R.on?{ts:R.ts,sp:R.sp,sym:S.sym}:null)}   // the replay spot is kept on the phone until you close the replay
+function rpStart(i){if(!D[i])return;R.on=1;R.wait=0;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();rpSv();ts.scrollToRealTime()}
 const rpT=()=>$('#rpt').textContent=new Date(R.ts*1e3).toISOString().slice(0,16).replace('T',' ')+' UTC';
-function rpStep(n){if(R.wait){if(R.play)rpPlay();return}const j=R.i+n;if(j<0||j>=D.length){if(R.play)rpPlay();return}R.i=j;R.ts=D[j].time;
+function rpStep(n){if(R.wait){if(R.play)rpPlay();return}const j=R.i+n;if(j<0||j>=D.length){if(R.play)rpPlay();return}R.i=j;R.ts=D[j].time;rpSv();
  if(n>0){ser.update(D[j]);resolve(D[j])}else ser.setData(D.slice(0,j+1));hdr();rpT()}
 function rpPlay(){R.play=!R.play;clearInterval(R.tm);if(R.play)R.tm=setInterval(()=>rpStep(1),1e3/R.sp);$('#rpp i').className='ph ph-'+(R.play?'pause':'play')}
-function rpExit(){R.on=R.pick=R.wait=0;if(R.play)rpPlay();$('#rp').style.display='none';ser.setData(D);hdr();setTool(null)}
+function rpExit(){R.on=R.pick=R.wait=0;rpSv();if(R.play)rpPlay();$('#rp').style.display='none';ser.setData(D);hdr();setTool(null)}
 function resolve(c){let ch=0;L_().forEach(d=>{if(d.sl==null)return;const L=d.k=='long';
  if(d.st=='pending'&&c.time>d.a.t&&c.low<=d.a.p&&c.high>=d.a.p)d.st='open';
  if(d.st=='open'){const sl=L?c.low<=d.sl:c.high>=d.sl,tp=L?c.high>=d.tp:c.low<=d.tp;
@@ -1336,7 +1338,8 @@ $('#bHide').onclick=()=>{S.hide=S.hide?0:1;save();$('#bHide i').className='ph ph
 const toggleTheme=()=>{S.theme=S.theme=='light'?'dark':'light';save();theme()};$('#bTh').onclick=$('#stTh').onclick=toggleTheme;
 $('#bRp').onclick=()=>{if(R.on)return rpExit();R.pick=1;setTool(null);cvEl.style.cursor='crosshair';toast('Click the chart to set the replay start')};
 $('#rpf').onclick=()=>rpStep(1);$('#rpb').onclick=()=>rpStep(-1);$('#rpp').onclick=rpPlay;$('#rpx').onclick=rpExit;
-$('#rps').onchange=e=>{R.sp=+e.target.value;if(R.play){rpPlay();rpPlay()}};
+$('#rps').onchange=e=>{R.sp=+e.target.value;rpSv();if(R.play){rpPlay();rpPlay()}};
+{const sv=ls.g('rp',null);if(sv&&sv.ts&&sv.sym==S.sym){R.on=1;R.ts=sv.ts;R.sp=sv.sp||1;const o=$('#rps');if(o)o.value=R.sp;$('#rp').style.display='flex';rpT()}}   // after a reload the replay comes back on the same spot, paused
 const land=()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}},unland=()=>{try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}};function fs(){const on=document.body.classList.toggle('fs');$('#bFs i').className='ph ph-corners-'+(on?'in':'out');try{if(on){land();const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(r&&r.then)r.then(land,()=>{})}else{unland();if(document.fullscreenElement)document.exitFullscreen()}}catch(e){}}
 $('#bFs').onclick=$('#xfs').onclick=fs;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){unland();document.body.classList.remove('fs');$('#bFs i').className='ph ph-corners-out'}});
 /* the library's screenshot leaves out the drawing layer, so paint the drawings onto it here (without selection handles) */
