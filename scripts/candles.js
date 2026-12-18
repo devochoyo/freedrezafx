@@ -8,7 +8,7 @@
 //
 // Settings (environment variables, all optional):
 //   FROM_YEAR  first year of daily history (default 2005)
-//   H1_YEARS   how many years of 1 hour candles to keep (default 2)
+//   H1_YEARS   how many years of 1 hour candles to keep (default 5)
 //   ONLY       comma list of pairs, e.g. XAUUSD,EURUSD (default: all pairs below)
 //   BUDGET_MIN stop starting new pairs after this many minutes (default 300), the next run continues
 //   OUT        folder for the files (default candles-data)
@@ -18,7 +18,7 @@ const path = require("path");
 
 const OUT = process.env.OUT || "candles-data";
 const FROM_YEAR = +(process.env.FROM_YEAR || 2005);
-const H1_YEARS = +(process.env.H1_YEARS || 2);
+const H1_YEARS = +(process.env.H1_YEARS || 5);
 const BUDGET_MIN = +(process.env.BUDGET_MIN || 300);
 const MOCK = process.env.MOCK === "1";
 const ONLY = (process.env.ONLY || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
@@ -146,7 +146,9 @@ const mergeRows = (a, b) => { const m = new Map(a.map(r => [r[0], r])); b.forEac
 async function update(sym) {
   const hFile = path.join(OUT, "h1", sym + ".json"), dFile = path.join(OUT, "d1", sym + ".json");
   const h1Old = readRows(hFile).filter(c => !weekendFlat(c)), d1Old = readRows(dFile).filter(c => !isFlat(c)), t = now();
-  const fromH = h1Old.length && d1Old.length ? h1Old[h1Old.length - 1][0] - 3 * 86400 : Date.UTC(FROM_YEAR, 0, 1) / 1e3;
+  // a file with less hourly history than wanted is filled backwards once (older files kept only 2 years)
+  const wantFrom = t - H1_YEARS * 365 * 86400, short = h1Old.length && h1Old[0][0] > wantFrom + 20 * 86400;
+  const fromH = h1Old.length && d1Old.length ? (short ? wantFrom : h1Old[h1Old.length - 1][0] - 3 * 86400) : Date.UTC(FROM_YEAR, 0, 1) / 1e3;
   let fresh = await download(sym, fromH, t);
   fresh = fresh.filter(c => c[0] + 3600 <= t && !weekendFlat(c));   // only finished hours, no flat weekend hours
   if (!fresh.length && !h1Old.length) throw new Error("no candles");
