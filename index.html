@@ -418,7 +418,7 @@ const dl=(n,b)=>{const a=document.createElement('a');a.href=URL.createObjectURL(
 /* ===== DERIV (data client) ===== */
 let ws,ok=0,opened=0,rid=1,pend={},ep=0,bo=1e3,AV=null,RAW=[],D=[],tok=0,Q={},lastMsg=0,retryT=0,loading=0,wlBusy=0,wlAgain=0,shown='';
 const CACHE={};            // candles already loaded in this visit: switching back to a pair shows them straight away
-const OLDX={},OLDF={},EXT={};let olderBusy=0,olderWait=0;   // scroll-back loading: OLDX = no older candles exist, OLDF = failed tries, EXT = oldest time loaded by scrolling back
+const OLDX={},OLDF={},OLDE={},EXT={};let olderBusy=0,olderWait=0;   // scroll-back loading: OLDX = no older candles exist, OLDF = failed tries, EXT = oldest time loaded by scrolling back
 const dot=c=>$('#dot').style.background=c;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const gone=my=>my!==-1&&my!=tok;   // my=-1: a background download, never cancelled by switching pair or timeframe
@@ -595,7 +595,8 @@ function frk(url){const run=async()=>{for(let n=0;n<5;n++){let r=null;try{r=awai
 function mbl(){$('#mbS').textContent=`${S.sym}  ${S.tf} ⌄`}
 /* the message in the middle of the chart: "Loading…", or an error with a Retry button */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
-$('#ldB').onclick=()=>{setLd('Loading '+S.sym+'…');reconnect()};
+$('#ldB').onclick=()=>{const xk=S.sym+'|'+LDG(S.tf,S.sym);if(R.on&&OLDE[xk]){delete OLDX[xk];delete OLDE[xk];OLDF[xk]=0;olderWait=0;setLd('Loading older candles…');R.back=0;rpBack();return}
+ setLd('Loading '+S.sym+'…');reconnect()};
 async function load(){clearTimeout(ldRetryT);loading=1;const my=++tok,sym=S.sym,tf=S.tf,g=LDG(tf,sym),p=PR(sym),key=sym+'|'+tf+'|'+S.months,now=Date.now()/1e3;
  /* history per timeframe: short on low timeframes so they stay fast, long on 1D, 1W, 1M and 1Y */
  const want=S.months*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<86400?366:tf=='1Y'?9500:tf=='1M'?7300:tf=='1W'?3650:3700;
@@ -820,7 +821,7 @@ async function rpBack(){const my=tok,sym=S.sym,xk=sym+'|'+LDG(S.tf,sym);R.back=1
  }catch(e){}
  R.back=0;
  if(my!=tok)return;                                          // you changed pair or timeframe: that load takes over
- if(R.on&&D.length){if(idxAt(R.ts)>=0)view();else{rpExit();toast('No older candles are available for this replay start')}}}
+ if(R.on&&D.length){if(idxAt(R.ts)>=0)view();else if(OLDE[xk]){R.wait=1;R.i=0;ser.setData([]);setLd("Can't reach Deriv for the older candles. Your replay spot is kept.",1)}else{rpExit();toast('No older candles are available for this replay start')}}}
 function view(){if(!rpReady())return;
  if(R.on){if(D.length)R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);MR=null;chart.priceScale('right').applyOptions({autoScale:true});if(!applyView())ts.setVisibleLogicalRange({from:N()+6-(ZS[S.tf]||vb()+6),to:N()+6});heal()}
 /* safety net: if the newest candle is not inside the chart after a load (stale price scale from the previous pair), re-fit the price scale and time range */
@@ -1199,7 +1200,7 @@ async function loadOlder(){
    if(!c.length&&g==86400&&t0>9.16e8){   // Deriv has nothing older: continue with the daily reference rates
     err=0;try{c=(await older(sym,t0-Math.max(4*365,Math.ceil(count*1.4))*864e2,t0)).filter(x=>x.time<t0)}catch(e){err=1}
     if(gone(my)||key!=shown)return}}
-  if(!c.length){if(err){OLDF[xk]=(OLDF[xk]||0)+1;olderWait=Date.now()+4e3;if(OLDF[xk]>=3)OLDX[xk]=1}else OLDX[xk]=1;return}
+  if(!c.length){if(err){OLDF[xk]=(OLDF[xk]||0)+1;olderWait=Date.now()+4e3;if(OLDF[xk]>=3){OLDX[xk]=1;OLDE[xk]=1}}else OLDX[xk]=1;return}
   OLDF[xk]=0;
   let add=c;
   if(g==86400&&c.some(x=>x.ref)){const lo=c[0].time;add=wk(merge(c,saved?saved.c:RAW.filter(x=>!x.ref))).filter(x=>x.time>=lo&&x.time<t0)}   // same estimated wicks as the rest of the old history
