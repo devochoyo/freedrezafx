@@ -8,7 +8,7 @@
 //
 // Settings (environment variables, all optional):
 //   FROM_YEAR  first year of daily history (default 2005)
-//   H1_YEARS   how many years of 1 hour candles to keep (default 5)
+//   H1_YEARS   how many years of 1 hour candles to keep (default 8)
 //   ONLY       comma list of pairs, e.g. XAUUSD,EURUSD (default: all pairs below)
 //   BUDGET_MIN stop starting new pairs after this many minutes (default 300), the next run continues
 //   OUT        folder for the files (default candles-data)
@@ -18,7 +18,7 @@ const path = require("path");
 
 const OUT = process.env.OUT || "candles-data";
 const FROM_YEAR = +(process.env.FROM_YEAR || 2005);
-const H1_YEARS = +(process.env.H1_YEARS || 5);
+const H1_YEARS = +(process.env.H1_YEARS || 8);
 const BUDGET_MIN = +(process.env.BUDGET_MIN || 300);
 const MOCK = process.env.MOCK === "1";
 const ONLY = (process.env.ONLY || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
