@@ -254,6 +254,7 @@ body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-r
   <button class="b" id="bMs" aria-label="Market structure (HH, HL, LH, LL and CHoCH)" title="Market structure (HH, HL, LH, LL and CHoCH)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-9 5 6 4-8 4 5"/></svg></button>
   <button class="b" id="bCon" aria-label="Auto consolidation zones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="1.5" stroke-dasharray="3 2.5"/><path d="M8 9.5v5M12 8.5v7M16 10v4"/></svg></button>
   <button class="b" id="bSes" aria-label="Trading sessions (Asia, London, New York)" title="Trading sessions (Asia, London, New York)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+  <button class="b" id="bLog" aria-label="Log scale" title="Log scale: equal percentage moves look the same size, so old and new candles keep a similar size" style="font:700 10px Inter,system-ui,sans-serif">LOG</button>
   <button class="b" id="bMul" aria-label="Multi-layout: watch up to 4 pairs" title="Multi-Layout (up to 4 screens)"><i class="ph ph-squares-four"></i></button>
   <button class="b" id="bHide" aria-label="Hide drawings"><i class="ph ph-eye"></i></button>
   <button class="b" id="bDel" aria-label="Delete selected"><i class="ph ph-trash"></i></button>
@@ -837,9 +838,19 @@ LK(0);
 /* free vertical movement: a finger drag moves the chart up/down too. The price range is held in MR (null = automatic) and handed to the chart through autoscaleInfoProvider */
 var MR=null;ser.applyOptions({autoscaleInfoProvider:o=>MR?{priceRange:{minValue:MR.min,maxValue:MR.max}}:o()});
 const autoP=()=>{MR=null;chart.priceScale('right').applyOptions({autoScale:true})};
-function vShift(dpx){const ph=H-ts.height(),a=ser.coordinateToPrice(0),b=ser.coordinateToPrice(ph);if(!(ph>20)||a==null||b==null||a===b)return;const V=a-b,o=chart.priceScale('right').options();
- if(!MR||!o.autoScale){const m=o.scaleMargins||{top:.2,bottom:.1};MR={min:b+m.bottom*V,max:a-m.top*V}}
- const d=dpx*V/ph;MR={min:MR.min+d,max:MR.max+d};chart.priceScale('right').applyOptions({autoScale:true})}
+function vShift(dpx){const ph=H-ts.height(),a=ser.coordinateToPrice(0),b=ser.coordinateToPrice(ph);if(!(ph>20)||a==null||b==null||a===b)return;const o=chart.priceScale('right').options();
+ const lg=o.mode==1&&a>0&&b>0,f=x=>lg?Math.log(x):x,g=x=>lg?Math.exp(x):x;   // log scale: do the same sums on the logarithm of the prices
+ const V=f(a)-f(b);
+ if(!MR||!o.autoScale){const m=o.scaleMargins||{top:.2,bottom:.1};MR={min:g(f(b)+m.bottom*V),max:g(f(a)-m.top*V)}}
+ const d=dpx*V/ph;MR={min:g(f(MR.min)+d),max:g(f(MR.max)+d)};chart.priceScale('right').applyOptions({autoScale:true})}
+/* LOG button (like the L button on TradingView): the price scale follows percentage moves, so old and new candles keep a similar size */
+let LOGS=0;
+function setLog(on){LOGS=on?1:0;chart.priceScale('right').applyOptions({mode:on?LightweightCharts.PriceScaleMode.Logarithmic:LightweightCharts.PriceScaleMode.Normal});autoP();$('#bLog').classList.toggle('on',!!on)}
+$('#bLog').onclick=()=>{setLog(!LOGS);ls.s('log',LOGS);toast(LOGS?'Log scale on':'Log scale off')};
+if(ls.g('log',0))setLog(1);
+/* free up/down movement with the mouse: drag the chart in any direction, like TradingView. Small up/down wobble while dragging sideways is ignored (8 pixels). */
+let mouseV=null;
+function moveUpDown(){if(mouseV&&mouseV.dy){const q=mouseV.dy;mouseV.dy=0;vShift(q)}}
 let TOL=7,pan=null,gl=null;const touches=new Set(),GAIN=1.4; // GAIN = how many times faster the chart moves than your finger
 new ResizeObserver(()=>{const r=devicePixelRatio||1;W=cvEl.clientWidth;H=cvEl.clientHeight;ov.width=W*r;ov.height=H*r;ctx.setTransform(r,0,0,r,0,0)}).observe(cvEl);
 const L_=()=>DR[S.sym]||[];
@@ -1123,8 +1134,10 @@ cvEl.addEventListener('pointerdown',e=>{if(e.target.closest('#rp,#xfs,#fb,#jb,#p
  let h=handleAt(p.x,p.y),d=SEL;if(!h){const t=hit(p.x,p.y);if(t){SEL=d=t;h='move'}}
  if(h&&d){e.stopPropagation();e.preventDefault();if(d.lock)return;LK(1);snap();drag={d,h,x:p.x,y:p.y,o:JSON.parse(JSON.stringify(d))};try{cvEl.setPointerCapture(e.pointerId)}catch(x){}return}
  if(e.pointerType=='touch'&&touches.size==1&&p.x<ts.width()&&p.y<H-26){const r=ts.getVisibleLogicalRange();if(r)pan={x:e.clientX,y:e.clientY,from:r.from,to:r.to,lx:e.clientX,ly:e.clientY,lt:performance.now(),v:0,vy:0,on:0,dx:0,dy:0,ay:0}}
+ if(e.pointerType=='mouse'&&e.button==0)mouseV={sy:e.clientY,ly:e.clientY,on:0,dy:0};   // plain drag on the chart: it may also move up/down
  down={x:p.x,y:p.y}},true);
 addEventListener('pointermove',e=>{
+ if(mouseV){if(!(e.buttons&1))mouseV=null;else{if(!mouseV.on&&Math.abs(e.clientY-mouseV.sy)>8){mouseV.on=1;mouseV.dy+=e.clientY-mouseV.sy}else if(mouseV.on)mouseV.dy+=e.clientY-mouseV.ly;mouseV.ly=e.clientY}}
  if(pan&&e.pointerType=='touch'){const dx=e.clientX-pan.x,dy=e.clientY-pan.y,now=performance.now(),dt=now-pan.lt;if(!pan.on&&(Math.abs(dx)>6||Math.abs(dy)>6))pan.on=1;pan.dx=dx;pan.dy=dy;
   if(dt>0){pan.v=.7*pan.v+.3*(e.clientX-pan.lx)/dt;pan.vy=.7*pan.vy+.3*(e.clientY-pan.ly)/dt;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=now}}
  const p=P(e);if(tmp&&p.t!=null&&p.p!=null)tmp.b={t:p.t,p:p.p};
@@ -1134,7 +1147,7 @@ addEventListener('pointermove',e=>{
 /* the view can never leave the candles: at least 30% of the screen always shows data, so a flick or a small drag can no longer carry you into empty space */
 function clampR(a,b){const n=N();if(!n)return[a,b,0];const sp=Math.max(1,b-a),m=FZ&&sp*.3>n?Math.min(n,3):Math.min(sp*.3,n),hi=n-1-m;let hit=0;
  if(a>hi){a=hi;b=a+sp;hit=1}if(b<m){b=m;a=b-sp;hit=1}return[a,b,hit]}
-function stepPan(){if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=clampR(pan.from-pan.dx*k,pan.to-pan.dx*k);ts.setVisibleLogicalRange({from:w[0],to:w[1]});if(!pan.vert&&Math.abs(pan.dy)>28&&Math.abs(pan.dy)>1.5*Math.abs(pan.dx))pan.vert=1;const q=pan.dy-pan.ay;if(pan.vert&&q){pan.ay=pan.dy;vShift(q)}}
+function stepPan(){moveUpDown();if(pan&&pan.on){const k=GAIN*(pan.to-pan.from)/ts.width(),w=clampR(pan.from-pan.dx*k,pan.to-pan.dx*k);ts.setVisibleLogicalRange({from:w[0],to:w[1]});if(!pan.vert&&Math.abs(pan.dy)>28&&Math.abs(pan.dy)>1.5*Math.abs(pan.dx))pan.vert=1;const q=pan.dy-pan.ay;if(pan.vert&&q){pan.ay=pan.dy;vShift(q)}}
  else if(gl){const now=performance.now(),dt=Math.min(50,now-gl.last),r=ts.getVisibleLogicalRange();gl.last=now;const f=Math.pow(.88,dt/16);gl.v*=f;gl.vy*=f;if(!r||(Math.abs(gl.v)<.05&&Math.abs(gl.vy)<.05)){gl=null;return}
   if(Math.abs(gl.v)>=.05){const k=GAIN*(r.to-r.from)/ts.width(),d=gl.v*dt*k,w=clampR(r.from-d,r.to-d);if(w[2])gl.v=0;ts.setVisibleLogicalRange({from:w[0],to:w[1]})}
   if(Math.abs(gl.vy)>=.05)vShift(gl.vy*dt)}}
@@ -1183,7 +1196,7 @@ function isLost(){const r=ts.getVisibleLogicalRange(),n=N();if(!r||!n||(pan&&pan
  const a=Math.max(0,Math.ceil(r.from)),b=Math.min(n-1,Math.floor(r.to));if(b<a)return false;const st=Math.max(1,(b-a)>>4);
  for(let i=a;;i=Math.min(b,i+st)){const c=D[i];if(c){const y1=Y(c.high),y2=Y(c.low);if(y1!=null&&y2!=null&&y2>=0&&y1<=H)return false}if(i>=b)break}return true}
 function lostTick(){if(++lostF%6)return;if(isLost()){const t=performance.now();if(!lostT)lostT=t;else if(t-lostT>450){lostT=0;MR=null;chart.priceScale('right').applyOptions({autoScale:true})}}else lostT=0}
-addEventListener('pointerup',e=>{LK(0);touches.delete(e.pointerId);if(pan){const v=pan.on?pan.v:0,vy=pan.on&&pan.vert?pan.vy:0;pan=null;if(Math.abs(v)>.5||Math.abs(vy)>.5)gl={v:v*.6,vy:vy*.6,last:performance.now()}}if(drag){drag=null;save();return}
+addEventListener('pointerup',e=>{mouseV=null;LK(0);touches.delete(e.pointerId);if(pan){const v=pan.on?pan.v:0,vy=pan.on&&pan.vert?pan.vy:0;pan=null;if(Math.abs(v)>.5||Math.abs(vy)>.5)gl={v:v*.6,vy:vy*.6,last:performance.now()}}if(drag){drag=null;save();return}
  if(tmp&&tmp.dn){const p=P(e);if(Math.hypot(p.x-tmp.dn[0],p.y-tmp.dn[1])>8&&p.t!=null&&p.p!=null){snap();tmp.b={t:p.t,p:p.p};const d=tmp;delete d.dn;tmp=null;add(d);setTool(null);return}}
  if(down){const p=P(e);if(Math.hypot(p.x-down.x,p.y-down.y)<5)SEL=null;down=null}});
 addEventListener('pointercancel',e=>{LK(0);touches.delete(e.pointerId);pan=null;if(drag){drag=null;save()}});
