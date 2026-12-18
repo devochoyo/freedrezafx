@@ -11,7 +11,10 @@
 :root.light{--bg:#f3f5f9;--pn:#fff;--pn2:#eef1f7;--bd:#e1e5ee;--tx:#131722;--mu:#646c80;color-scheme:light}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,sans-serif;padding-bottom:calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
-header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--bd);padding:calc(env(safe-area-inset-top) + 10px) 0 10px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--bd);padding:10px 0}
+@supports (-webkit-touch-callout:none){header{padding-top:calc(env(safe-area-inset-top) + 10px)}}   /* only iPhones need room for the notch; Android already keeps the status bar outside the page, which left an empty gap */
+#bnav{display:none}
+@media(max-width:767px){body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}#bnav{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--bd);background:var(--bg);z-index:30}#bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--mu);text-decoration:none}#bnav a.on{color:var(--ac)}#bnav i{font-size:22px}#bnav svg{width:22px;height:22px;display:block}}
 .wrap{max-width:680px;margin:auto;padding:0 14px}
 .bar{display:flex;align-items:center;gap:10px}
 button,a.ib{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-decoration:none}
@@ -76,6 +79,12 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ac)}
   <p id="info" aria-live="polite"></p>
   <div id="events"><p class="empty">Loading news…</p></div>
 </main>
+<nav id="bnav" aria-label="Main">
+  <a href="index.html#wl"><i class="ph ph-list-bullets"></i>Watchlist</a>
+  <a href="index.html#ch"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M7 14v3M17 6v3M17 18v3"/><rect x="4.5" y="6" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1"/></svg>Chart</a>
+  <a href="index.html#ck"><i class="ph ph-list-checks"></i>Checklist</a>
+  <a href="calendar.html" class="on" aria-current="page"><i class="ph ph-calendar-dots"></i>Calendar</a>
+</nav>
 <dialog id="pick">
   <h3>Currency pairs</h3>
   <div id="list"></div>
