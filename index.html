@@ -800,7 +800,20 @@ function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1
    While a download is still running we wait for it; we only give up if the finished download still does not reach. */
 function rpReady(){R.wait=0;if(!(R.on&&D.length&&idxAt(R.ts)<0))return true;
  if(loading){R.wait=1;R.i=0;ser.setData([]);return false}
- rpExit();toast('Replay start is older than the loaded candles');return true}
+ if(R.back){R.wait=1;R.i=0;ser.setData([]);return false}   // older candles are being loaded right now
+ R.wait=1;R.i=0;ser.setData([]);rpBack();return false}
+/* The replay start is older than the loaded candles: keep loading older candles (the free candle files first, then Deriv)
+   until they reach the replay start. Only if there are no older candles at all, replay is closed with a message. */
+async function rpBack(){const my=tok,sym=S.sym,xk=sym+'|'+LDG(S.tf,sym);R.back=1;toast('Loading older candles for the replay...');
+ try{
+  for(let n=0;n<300&&my==tok&&R.on&&D.length&&idxAt(R.ts)<0&&!OLDX[xk];n++){
+   const before=RAW.length?RAW[0].time:0;
+   await loadOlder();
+   if((RAW.length?RAW[0].time:0)===before)await wait(600)}   // nothing came this time (busy or a short pause): try again
+ }catch(e){}
+ R.back=0;
+ if(my!=tok)return;                                          // you changed pair or timeframe: that load takes over
+ if(R.on&&D.length){if(idxAt(R.ts)>=0)view();else{rpExit();toast('No older candles are available for this replay start')}}}
 function view(){if(!rpReady())return;
  if(R.on){if(D.length)R.i=Math.max(0,idxAt(R.ts));ser.setData(D.slice(0,R.i+1))}else ser.setData(D);MR=null;chart.priceScale('right').applyOptions({autoScale:true});if(!applyView())ts.setVisibleLogicalRange({from:N()-vb(),to:N()+6});heal()}
 /* safety net: if the newest candle is not inside the chart after a load (stale price scale from the previous pair), re-fit the price scale and time range */
@@ -1159,13 +1172,13 @@ let clampBusy=0;ts.subscribeVisibleLogicalRangeChange(r=>{if(clampBusy||!r||(pan
    (saved candles first, then Deriv, then the daily reference rates for 1D and above) and put in front. The view stays exactly where it is,
    and the candle drawing is not touched: tvDraw just paints whatever is in the series. */
 async function loadOlder(){
- if(olderBusy||loading||R.on||!ok||!RAW.length||Date.now()<olderWait)return;
+ if(olderBusy||loading||(R.on&&!R.back)||!ok||!RAW.length||(Date.now()<olderWait&&!R.back))return;
  const my=tok,sym=S.sym,tf=S.tf,g=LDG(tf,sym),def=CAT[sym],xk=sym+'|'+g,key=sym+'|'+tf+'|'+S.months;
  if(!def||def.idx||!def.d||OLDX[xk])return;
  olderBusy=1;
  try{
   const t0=RAW[0].time,r0=ts.getVisibleLogicalRange(),span=r0?Math.max(40,r0.to-r0.from):120;
-  const count=Math.min(1000,Math.ceil(Math.max(span*1.2,150)*Math.max(1,iv()/g)));   // about one screen of the viewed timeframe (never more than 1000 candles), to save data
+  const count=R.back?1000:Math.min(1000,Math.ceil(Math.max(span*1.2,150)*Math.max(1,iv()/g)));   // about one screen of the viewed timeframe (never more than 1000 candles), to save data
   const store=sym+'|'+g+(sym=='XAUUSD'||sym=='BTCUSD'?'|2':''),saved=await dbGet(store);if(gone(my)||key!=shown)return;
   let c=saved?saved.c.filter(x=>x.time<t0).slice(-count):[],net=0,err=0;
   if(!c.length&&g==3600){try{const sf=await statGet(sym,'h1');if(gone(my)||key!=shown)return;if(sf)c=sf.filter(x=>x.time<t0).slice(-count)}catch(e){}}   // older hourly candles from the free candle files, no Deriv request
@@ -1183,7 +1196,7 @@ async function loadOlder(){
   const keep=snapRange(),d0=D.length?D[0].time:0;
   RAW=merge(add,RAW);CACHE[key]=RAW;D=isBuilt(tf,sym)?agg(RAW):RAW;EXT[sym+'|'+tf]=Math.min(EXT[sym+'|'+tf]||1e12,RAW[0].time);
   const k=d0?idxAt(d0):0;if(pan&&k>0){pan.from+=k;pan.to+=k}   // a finger that is still dragging keeps its place too
-  if(keep)reload(keep);else ser.setData(D);
+  if(keep)reload(keep);else if(!R.on)ser.setData(D);
   if(net&&saved)dbPut(store,{c:merge(c,saved.c),days:Math.max(saved.days||0,Math.ceil((Date.now()/1e3-c[0].time)/864e2))});
   dbg('OLDER +'+add.length+' first='+RAW[0].time)}
  catch(e){olderWait=Date.now()+4e3}
@@ -1205,7 +1218,7 @@ cvEl.addEventListener('contextmenu',e=>{if(tool||drag)e.preventDefault()});
 cvEl.addEventListener('dblclick',()=>{if(SEL&&SEL.sl==null)$('#fbT').focus()});
 function setTool(t){tool=t||null;if(!t)tmp=null;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==(tool||'')));cvEl.style.cursor=tool||R.pick?'crosshair':''}
 /* ===== REPLAY ===== */
-const R={on:0,i:0,ts:0,play:0,sp:1,pick:0,tm:null,wait:0};   // wait: replay is on but the history is still downloading
+const R={on:0,i:0,ts:0,play:0,sp:1,pick:0,tm:null,wait:0,back:0};   // wait: replay is on but the history is still downloading
 function rpStart(i){if(!D[i])return;R.on=1;R.wait=0;R.pick=0;R.i=i;R.ts=D[i].time;ser.setData(D.slice(0,i+1));$('#rp').style.display='flex';setTool(null);rpT();hdr();ts.scrollToRealTime()}
 const rpT=()=>$('#rpt').textContent=new Date(R.ts*1e3).toISOString().slice(0,16).replace('T',' ')+' UTC';
 function rpStep(n){if(R.wait){if(R.play)rpPlay();return}const j=R.i+n;if(j<0||j>=D.length){if(R.play)rpPlay();return}R.i=j;R.ts=D[j].time;
