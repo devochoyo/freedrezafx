@@ -1145,7 +1145,7 @@ const toC=x=>({time:x.epoch,open:+x.open,high:+x.high,low:+x.low,close:+x.close}
 function defStart(){const d=new Date(Date.now()-12*864e5);d.setUTCHours(8,0,0,0);const w=d.getUTCDay();if(w==6)d.setUTCDate(d.getUTCDate()+2);if(w==0)d.setUTCDate(d.getUTCDate()+1);return d.getTime()/1e3}
 /* download 1-minute candles starting at s (about 2 days per request).
    An empty or incomplete answer in the middle of a trading week is asked for again or filled in; it is never jumped over. */
-const SPAN=2880;let SKIP=0;
+const SPAN=2880;let SKIP=0,HRY=0;
 const closedAt=(sym,t)=>{if(sym=='BTCUSD'||isSyn(sym))return false;const d=new Date(t*1e3),w=d.getUTCDay(),h=d.getUTCHours()+d.getUTCMinutes()/60;return w==6||(w==5&&h>=21)||(w==0&&h<22)};
 async function fetchM(sym,s,e,my){const nowS=Date.now()/1e3,lo=Math.floor(s/60)*60;
  const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:60,start:Math.floor(s),end:e>nowS?'latest':Math.floor(e),count:5000},2e4,my);
@@ -1158,12 +1158,20 @@ async function healM(sym,c,s,my){const seen=new Set();
   if(!hole)break;seen.add(hole[0]);
   try{const m=await fetchM(sym,hole[0],hole[1]-60,my);if(m.length)c=uniq(c.concat(m))}catch(e){if(my!=null&&my!=tok)break}}
  return c}
+/* HOURLY REPLAY: used only when Deriv returns no minute data for a date. Real hourly open, high, low and close come from the free file;
+   the minutes inside each hour are a straight path open > low > high > close (or open > high > low > close) so the hour is exactly right. */
+async function synM(sym,s,e){const f=await statGet(sym,'h1');if(!f||!f.length)return[];const lo=Math.floor(s/60)*60,out=[];
+ for(const x of f){if(x.time+3600<=lo)continue;if(x.time>e)break;
+  const w=x.close>=x.open?[x.open,x.low,x.high,x.close]:[x.open,x.high,x.low,x.close],P=t=>{const j=Math.min(2,Math.floor(t/20));return w[j]+(w[j+1]-w[j])*(t-j*20)/20};
+  for(let k=0;k<60;k++){const o=P(k),c=P(k+1),t=x.time+k*60;if(t<lo||t>e)continue;out.push({time:t,open:o,high:Math.max(o,c),low:Math.min(o,c),close:c})}}
+ return out}
 async function getM(sym,s,my){let miss=0;
  for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s+60>nowS)return[];const e=s+SPAN*60;
   const c=await fetchM(sym,s,e,my);if(c.length)return healM(sym,c,s,my);
   if(closedAt(sym,s)&&closedAt(sym,e)){s=e+60;continue}              // a whole weekend with no trading: normal
   if(s+300>nowS)return[];                                              // caught up with the live market: nothing newer exists yet
-  if(++miss<=2){await wait(600*miss);continue}                        // empty answer on a trading day: ask again
+  if(++miss<=2&&!HRY){await wait(600*miss);continue}
+  if(s<nowS-7200){try{const sy=await synM(sym,s,e);if(sy.length){if(!HRY){HRY=1;toast('Hourly replay: no minute data exists for this date, so movement inside each hour is simulated')}return sy}}catch(x){}}                        // empty answer on a trading day: ask again
   s+=6*3600;SKIP=1}                                                    // data really is missing: creep past it in small steps, never by days
  return null}
 const HTC={};
@@ -1300,7 +1308,7 @@ function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length+6-(ZS[S.tf]|
 function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi=0;LS=null;
  const c=M[mi];if(c&&simT>c.time){silent=1;walkMinute(c,Math.min(.999,(simT-c.time)/60));silent=0}
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
-async function startSession(t0,fb){const my=++tok;ready_=0;loading=1;EDGE=0;moreAt=0;setLd('Loading '+S.sym+'…');
+async function startSession(t0,fb){const my=++tok;HRY=0;ready_=0;loading=1;EDGE=0;moreAt=0;setLd('Loading '+S.sym+'…');
  try{await online();if(my!=tok)return false;
   const sym=S.sym,m=await getM(sym,t0-864e2,my);if(my!=tok)return false;
   if(!m||!m.length)throw{message:'nodata'};SKIP=0;
