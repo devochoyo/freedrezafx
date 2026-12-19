@@ -1104,7 +1104,8 @@ function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textCon
 let RTF=null;   // a timeframe that could not load: Retry tries it again
 $('#ldB').onclick=()=>{if(RTF){const t=RTF;RTF=null;setLd('');if(!ok)reconnect();setTf(t);return}if(!ok)reconnect();startSession(simT||defStart())};
 function live(){}
-function load(){if(!ready_&&!loading)startSession(simT||defStart())}
+let TFB=0;
+function load(){if(!ready_&&!loading&&!TFB)startSession(simT||defStart())}
 function ready(){load();findAV()}
 /* ===== ALL FOREX PAIRS =====
    Deriv's active_symbols is often only part of the list, so we also read trading_times and then test every pair we still do not
@@ -1318,7 +1319,7 @@ async function startSession(t0,fb){const my=++tok;HRY=0;ready_=0;loading=1;EDGE=
   let tf,g,h;do{tf=S.tf;g=gr();[h]=await Promise.all([loadHTf(tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return false;HT=h.ht;CUT=h.cut}while(tf!==S.tf);   // timeframe changed while loading: load that one instead
   rebuild();ready_=1;loading=0;setLd('');persist();prefetch();setTimeout(pfGo,800);return true}
  catch(e){if(my!=tok)return false;
-  if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
+  if(e&&e.message=='nodata'&&!fb&&!POS.length&&!PEN.length&&t0>Date.now()/1e3-5*864e2){loading=0;toast('You reached the end of the available market data, so the session restarted from an earlier date');return startSession(defStart(),1)}
   loading=0;setLd(e&&e.message=='nodata'?'No data for '+S.sym+' at that date':'Couldn’t load '+S.sym,1);return false}}
 async function more(){if(mBusy||mDone||!M.length||Date.now()<moreAt)return;mBusy=1;const my=tok,sym=S.sym;
  try{const last=M[M.length-1],m=await getM(sym,last.time+60,my);if(my!=tok||sym!=S.sym)return;
@@ -1437,12 +1438,12 @@ function theme(){const L=S.theme=='light',g=L?'#f0f3fa':'#1b1f2b',b=L?'#dfe3ec':
  $$('#bTh i,#m2t i').forEach(i=>i.className='ph ph-'+(L?'sun':'moon'))}
 async function setTf(t){if(t==S.tf){if(RTF){RTF=null;setLd('')}return}remZ();RTF=null;const old=S.tf;S.tf=t;tfUI();persist();
  if(loading||!M.length)return;      // a session is still loading: it picks up the new timeframe by itself
- const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading '+t+'…')},250);
+ const my=++tok,sym=S.sym;ready_=0;TFB=1;const lt=setTimeout(()=>{if(my==tok)setLd('Loading '+t+'…')},250);
  try{await online(8e3);if(my!=tok)return;const g=gr();
   const [h]=await Promise.all([loadHTf(S.tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
   HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch()}
  catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;RTF=t;setLd('Couldn’t load '+t+' history. Your chart is unchanged.',1)}}
- finally{clearTimeout(lt)}}
+ finally{clearTimeout(lt);TFB=0}}
 function setSym(s){if(s==S.sym)return;if(POS.length||PEN.length){toast('Close or cancel your open trades before switching pair');return}
  S.sym=s;if(window.__pw)window.__pw(s);symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
 /* ===== EVENTS ===== */
