@@ -200,7 +200,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .pl{display:flex;flex-direction:column;gap:10px}.pl .t3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pl .t3>div{min-width:0}.pl label{font-size:11.5px;color:var(--mu)}
 .pl .fld{height:36px}.pl .ty{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.35}.pl .ty b{color:var(--tx)}
 .pl .er{color:var(--dn);font-size:12px;min-height:0}.pl .go.buy{background:var(--up)}.pl .go.sell{background:var(--dn)}.pl .go:disabled{opacity:.45;cursor:not-allowed}
-.pl .nb b{font-weight:600}
+.pl .nb b{font-weight:600}.pl .auto{margin-top:8px;background:rgba(16,185,129,.08);border:1px dashed rgba(16,185,129,.5);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.6;color:var(--mu)}.pl .auto b{color:var(--tx)}.pl .auto .dn{color:var(--dn)}.pl .auto .lt{color:var(--ac);font-size:15px}
 #fbO{background:var(--ac);color:#fff;font-weight:700;gap:4px;font-size:12px}#fbO i{font-size:16px}
 @media(orientation:landscape) and (max-height:520px){#pa{grid-template-columns:40px minmax(0,1fr) 220px;grid-template-rows:40px minmax(0,1fr) var(--bh,110px) 0}#foot{display:none}#side{padding:8px;gap:6px}#sim{top:24px;right:60px}}
 @media(max-width:767px) and (orientation:portrait),(max-width:767px) and (orientation:landscape) and (min-height:521px){
@@ -462,8 +462,9 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
  <div class="t3"><div><label for="plE">Entry</label><div class="fld"><input id="plE" type="number" step="any" inputmode="decimal"></div></div>
   <div><label for="plS">Stop loss</label><div class="fld"><input id="plS" type="number" step="any" inputmode="decimal"></div></div>
   <div><label for="plT">Take profit</label><div class="fld"><input id="plT" type="number" step="any" inputmode="decimal"></div></div></div>
- <div><label for="plL">Lot size</label><div class="lot"><button id="plLm" aria-label="Less">−</button><input id="plL" inputmode="decimal"><button id="plLp" aria-label="More">+</button></div>
-  <div class="chips" id="plCh"><button data-l="0.01">0.01</button><button data-l="0.1">0.10</button><button data-l="0.5">0.50</button><button data-l="1">1.00</button></div></div>
+ <div><label for="plL">Risk (% of your account)</label><div class="lot"><button id="plLm" aria-label="Less">−</button><input id="plL" inputmode="decimal"><button id="plLp" aria-label="More">+</button></div>
+  <div class="chips" id="plCh"><button data-l="0.5">0.5%</button><button data-l="1">1%</button><button data-l="2">2%</button><button data-l="3">3%</button></div>
+  <div class="auto" id="plAu"></div></div>
  <div class="nb"><span>Risk</span><b class="dn" id="plRk">–</b></div><div class="nb"><span>Reward</span><b class="up" id="plRw">–</b></div><div class="nb"><span>Risk / Reward</span><b id="plRR">–</b></div><div class="nb"><span>Margin</span><b id="plMg">–</b></div>
  <div class="er" id="plEr"></div><button class="go" id="plGo">Place order</button></div></div>
 <div id="toast" role="status"></div>
@@ -583,13 +584,13 @@ if(cloud&&cloud.data&&cloud.data.pt&&!((PT.u||0)>(cloud.data.pt.u||0)))PT=cloud.
 const mainS=(cloud&&cloud.data&&cloud.data.s)||lsg('s',{});
 const A=Object.assign({bal:10000},PT.a||{});
 let POS=PT.pos||[],PEN=PT.pen||[],HIS=PT.his||[],DR=PT.dr||{},NID=PT.nid||1;
-let S=Object.assign({sym:'EURUSD',tf:'1h',theme:mainS.theme||'dark',hide:0,lot:.1,mode:'mkt',slp:20,tpp:40,sp:15,dk:0},PT.s||{});
+let S=Object.assign({sym:'EURUSD',tf:'1h',theme:mainS.theme||'dark',hide:0,lot:.1,rp:1,mode:'mkt',slp:20,tpp:40,sp:15,dk:0},PT.s||{});
 if(!CAT[S.sym])S.sym='EURUSD';if(!TF[S.tf])S.tf='1h';S.mode='mkt';
 let simT=PT.t||0;
 /* the clock may never be earlier than the newest trade event, otherwise replaying the gap can hit stop loss / take profit on a trade that did not exist yet */
 const lastEvt=()=>Math.max(0,...POS.map(p=>+p.t||0),...PEN.map(o=>+o.t||0),HIS[0]?+HIS[0].tc||0:0);
 if(simT<lastEvt())simT=lastEvt();
-const snapPT=()=>({u:Date.now(),a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh,dk:S.dk}});
+const snapPT=()=>({u:Date.now(),a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,rp:S.rp,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh,dk:S.dk}});
 function persist(){const o=snapPT();lss('pt',o);if(cloud)cloud.save('pt',o)}
 const persistLocal=()=>lss('pt',snapPT());
 const save=persist;
@@ -725,6 +726,8 @@ const PQU={JPY:1/150,CAD:1/1.38,CHF:1/.88,GBP:1.27,AUD:.65,EUR:1.08,NZD:.6,USD:1
 const pCS=s=>isSyn(s)?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
 const pQ=(s,px)=>s.endsWith('USD')?1:s.startsWith('USD')?1/px:(PQU[s.slice(3)]||1);
 const LOT=()=>+S.lot>0?+S.lot:.1;
+const RISKP=()=>+S.rp>0?+S.rp:1;
+function riskLot(sym,e,sl,px){const dist=Math.abs(e-sl),per=CS(sym)*qUSD(sym,px||1);if(!(dist>0)||!(per>0)||!(A.bal>0))return 0;return Math.floor(A.bal*RISKP()/100/(dist*per)*100+1e-9)/100}
 const CURP=()=>(typeof PX!=='undefined'&&PX)?PX:(D.length?D[D.length-1].close:0);
 const mny=n=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const rrect=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()};
@@ -738,7 +741,7 @@ function planProg(d){const n=D.length;if(!n)return{ent:0,out:null};const e=d.a.p
  const r={ent,out};PGC.set(d,{k:key,r});return r}
 function planShape(d,sel){const g=geom(d);if(!g)return;
  const L=d.k=='long',sym=S.sym,pr=PR(sym),pip=PIP(sym),e=d.a.p,cur=CURP()||e,light=S.theme=='light',x0=g.x,x1=g.x+g.w,cx=(x0+x1)/2;
- const rp=(typeof POS!=='undefined'&&d.pid)?POS.find(p=>p.plan==d.pid):null,lot=rp?rp.lot:LOT(),unit=pCS(sym)*lot*pQ(sym,e);
+ const rp=(typeof POS!=='undefined'&&d.pid)?POS.find(p=>p.plan==d.pid):null,lot=rp?rp.lot:((d.sl!=null&&riskLot(sym,e,d.sl,e))||LOT()),unit=pCS(sym)*lot*pQ(sym,e);
  const risk=Math.abs(e-d.sl),rew=Math.abs(d.tp-e),rr=risk>0?rew/risk:0;
  let pnl=(L?cur-e:e-cur)*unit;if(rp&&typeof plv==='function'&&typeof mark==='function')pnl=plv(rp,mark(rp));
  /* coloured zones */
@@ -1020,38 +1023,44 @@ function planSt(pid,st){if(!pid)return;for(const k in DR)(DR[k]||[]).forEach(d=>
 function resetPlans(){for(const k in DR)(DR[k]||[]).forEach(d=>{if(d.st=='ordered'||d.st=='open')d.st='plan'})}
 let PL=null;
 function plUpd(){if(!PL)return;const d=PL.d,sym=S.sym,f=PR(sym),buy=d.k=='long',sp=SPR(sym),ref=buy?PX+sp:PX,pip=PIP(sym),
- e=+$('#plE').value,sl=+$('#plS').value||0,tp=+$('#plT').value||0,lot=PL.lot;let err='';
+ e=+$('#plE').value,sl=+$('#plS').value||0,tp=+$('#plT').value||0;let lot=0,err='';
+ lot=sl&&e>0?riskLot(sym,e,sl,PX||1):0;PL.lot=lot;
  if(!(e>0))err='Enter an entry price';
  else if(buy?((sl&&sl>=e)||(tp&&tp<=e)):((sl&&sl<=e)||(tp&&tp>=e)))err=buy?'For a buy, stop loss must be below the entry and take profit above it.':'For a sell, stop loss must be above the entry and take profit below it.';
+ if(!err&&!sl)err='Set a stop loss to size this trade.';else if(!err&&!(lot>=.01))err='Risk is too small for the smallest lot (0.01). Raise the risk % or bring the stop loss closer.';
  const mkt=e>0&&Math.abs(e-ref)<=pip,kind=mkt?'Market':buy?(e<ref?'Buy Limit':'Buy Stop'):(e>ref?'Sell Limit':'Sell Stop');
  PL.mkt=mkt;PL.e=e;PL.sl=sl;PL.tp=tp;PL.kind=kind;
  const unit=CS(sym)*lot*qUSD(sym,PX||1),rk=sl?Math.abs(e-sl)*unit:0,rw=tp?Math.abs(tp-e)*unit:0,mg=mgn(sym,lot,e||PX||1);
- if(!err&&mkt&&mg>equity()-used())err='Not enough free margin for this lot size.';
+ if(!err&&mkt&&mg>equity()-used())err='Not enough free margin for this risk. Lower the risk %.';
  PL.err=err;
  const ty=mkt?'<b>Market order</b> · price is at your entry, so it fills right now.':'<b>'+kind+' · pending</b> · price is '+ref.toFixed(f)+', so it waits and fills when price reaches '+(e>0?e.toFixed(f):'your entry')+'.';
  if($('#plTy').innerHTML!==ty)$('#plTy').innerHTML=ty;
  setT('plRk',sl?'-$'+fm(rk):'–');setT('plRw',tp?'+$'+fm(rw):'–');setT('plRR',sl&&tp&&rk>0?'1 : '+(rw/rk).toFixed(2):'–');setT('plMg',usd(mg));setT('plEr',err);
  const go=$('#plGo');go.className='go '+(buy?'buy':'sell');setT('plGo',mkt?(buy?'Buy at market':'Sell at market'):'Place '+kind+' order');go.disabled=!!err;
- if(document.activeElement!==$('#plL'))$('#plL').value=lot.toFixed(2);
- $$('#plCh button').forEach(b=>b.classList.toggle('on',+b.dataset.l===lot))}
+ if(document.activeElement!==$('#plL'))$('#plL').value=PL.rp+' %';
+ $$('#plCh button').forEach(b=>b.classList.toggle('on',+b.dataset.l===PL.rp));
+ const au=lot>=.01?'Account <b>$'+fm(A.bal)+'</b> · you risk <b class="dn">$'+fm(rk)+'</b> ('+PL.rp+'%)<br>Lot size (calculated): <b class="lt">'+lot.toFixed(2)+'</b>':'Account <b>$'+fm(A.bal)+'</b><br>Lot size (calculated): <b>–</b>';
+ if($('#plAu').innerHTML!==au)$('#plAu').innerHTML=au}
 function openPlan(d,restore){if(!isPlan(d))return;
  if(restore&&GS.o&&GS.d===d)Object.assign(d,JSON.parse(JSON.stringify(GS.o)));      // undo any tiny accidental nudge from the press
  if(drag&&drag.d===d){if(hs.u.length)hs.u.pop();drag=null;LK(0)}
  if(!ready_||!PX){toast('Market data is still loading');return}
  if(d.st=='ordered'||d.st=='open'){toast(d.st=='open'?'This plan already has an open position':'This plan already has a pending order');return}
- SEL=d;PL={d,lot:S.lot};const f=PR(S.sym);
+ SEL=d;PL={d,lot:0,rp:RISKP()};const f=PR(S.sym);
  $('#plH').textContent=(d.k=='long'?'LONG':'SHORT')+' · '+S.sym;$('#plE').value=d.a.p.toFixed(f);$('#plS').value=d.sl.toFixed(f);$('#plT').value=d.tp.toFixed(f);
  $('#mask3').classList.add('on');plUpd();try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
 const closePl=()=>{$('#mask3').classList.remove('on');PL=null};
 $('#x3').onclick=closePl;$('#mask3').onclick=e=>{if(e.target.id=='mask3')closePl()};
 ['plE','plS','plT'].forEach(i=>$('#'+i).oninput=plUpd);
-const plLot=v=>{if(!PL)return;PL.lot=Math.max(.01,+(+v||.01).toFixed(2));S.lot=PL.lot;persist();plUpd()};
-$('#plL').onchange=e=>plLot(e.target.value);$('#plLm').onclick=()=>{const l=PL.lot;plLot(l>.1?l-.1:l-.01)};$('#plLp').onclick=()=>{const l=PL.lot;plLot(l>=.1?l+.1:l+.01)};
-$('#plCh').onclick=e=>{const b=e.target.closest('button');if(b)plLot(+b.dataset.l)};
+const plRp=v=>{if(!PL)return;const x=parseFloat(String(v).replace(',','.'));PL.rp=Math.min(100,Math.max(.1,+((x>0?x:1)).toFixed(2)));S.rp=PL.rp;persist();plUpd()};
+$('#plL').onfocus=e=>{if(PL){e.target.value=PL.rp;e.target.select()}};
+$('#plL').onblur=()=>{if(PL)$('#plL').value=PL.rp+' %'};
+$('#plL').onchange=e=>plRp(e.target.value);$('#plLm').onclick=()=>{const r=PL.rp;plRp(r<=1?r-.1:r-.5)};$('#plLp').onclick=()=>{const r=PL.rp;plRp(r<1?r+.1:r+.5)};
+$('#plCh').onclick=e=>{const b=e.target.closest('button');if(b)plRp(+b.dataset.l)};
 $('#fbO').onclick=()=>{if(isPlan(SEL))openPlan(SEL)};
 setInterval(()=>{if(PL)plUpd()},400);
 addEventListener('keydown',e=>{if(PL&&e.key=='Escape')closePl()});
-$('#plGo').onclick=()=>{if(!PL||PL.err||!ready_)return;const d=PL.d,buy=d.k=='long',side=buy?'buy':'sell',sym=S.sym,pid='p'+Date.now().toString(36);
+$('#plGo').onclick=()=>{if(!PL||!ready_)return;plUpd();if(PL.err)return;const d=PL.d,buy=d.k=='long',side=buy?'buy':'sell',sym=S.sym,pid='p'+Date.now().toString(36);
  if(PL.mkt){const ref=buy?PX+SPR(sym):PX;
   if((PL.sl&&(buy?PL.sl>=ref:PL.sl<=ref))||(PL.tp&&(buy?PL.tp<=ref:PL.tp>=ref))){toast('Stop loss or take profit is on the wrong side of the current price');return}
   if(!openPos(sym,side,ref,PL.lot,0,0,{sl:PL.sl,tp:PL.tp},pid))return;d.st='open';d.pid=pid;tab='pos'}
