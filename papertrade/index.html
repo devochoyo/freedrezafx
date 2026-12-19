@@ -21,7 +21,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac)}
 input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
 .up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
-#app{display:grid;height:100dvh;grid-template-columns:48px 1fr 260px;grid-template-rows:44px 1fr 30px}
+#app{display:grid;height:var(--vh,100dvh);grid-template-columns:48px 1fr 260px;grid-template-rows:44px 1fr 30px}
 #top{grid-column:1/4;display:flex;align-items:center;gap:4px;padding:0 10px;border-bottom:1px solid var(--bd);overflow-x:auto;white-space:nowrap}
 .b{min-width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;padding:0 8px;font-size:14px}
 .b:hover{background:var(--pn)}.b.on{background:var(--ac);color:#fff}.b i{font-size:20px}
@@ -68,11 +68,11 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 5px;t
 #sheet .b{border:1px solid var(--bd);flex:1 0 28%}
 body.fs #mb,body.fs #sheet,body.fs #wl,body.fs #bot,body.fs #nav,body.fs #xfs{display:none!important}
 body.fs #top,body.fs #left{display:flex!important}
-body.fs #app{height:100dvh;grid-template-columns:48px 1fr;grid-template-rows:44px 1fr}
+body.fs #app{height:var(--vh,100dvh);grid-template-columns:48px 1fr;grid-template-rows:44px 1fr}
 body.fs #top{grid-column:1/3;grid-row:1}body.fs #left{grid-column:1;grid-row:2}body.fs #cv{grid-column:2;grid-row:2}
 body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 @media(max-width:767px) and (orientation:portrait),(max-width:767px) and (orientation:landscape) and (min-height:521px){
-#app{display:flex;flex-direction:column;height:calc(100dvh - 56px - env(safe-area-inset-bottom))}
+#app{display:flex;flex-direction:column;height:calc(var(--vh,100dvh) - 56px - env(safe-area-inset-bottom))}
 #top{flex:none;order:0;padding:0 6px}.dsk{display:none!important}
 #cv{flex:1;order:1}
 #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-top:1px solid var(--bd);padding:0 6px;overflow-x:auto;justify-content:flex-start}
@@ -103,7 +103,7 @@ body.fs #top .logo,body.fs #bTr,body.fs #bSt,body.fs #bCam{display:none}
 }
 /* fullscreen on phones */
 @media(orientation:landscape) and (max-height:520px){body.fs #app{grid-template-columns:40px 1fr;grid-template-rows:38px 1fr 0}body.fs #cv{grid-row:2}}
-@media(max-width:767px) and (orientation:portrait){body.fs #app{display:flex;flex-direction:column;height:100dvh}body.fs #top{order:0;grid-column:auto}
+@media(max-width:767px) and (orientation:portrait){body.fs #app{display:flex;flex-direction:column;height:var(--vh,100dvh)}body.fs #top{order:0;grid-column:auto}
 body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-top:1px solid var(--bd);padding:0 6px;overflow-x:auto;justify-content:flex-start}body.fs #cv{flex:1;order:1}}
 /* sign-in / register screen */
 #splash,#auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
@@ -138,7 +138,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 #ld .b{pointer-events:auto;border:1px solid var(--bd);background:var(--pn);color:var(--tx)}
 /* ===== paper trade ===== */
 .mo{display:none}
-#pa{display:grid;height:100vh;height:100dvh;max-width:100vw;overflow:hidden;grid-template-columns:48px minmax(0,1fr) 288px;grid-template-rows:46px minmax(0,1fr) var(--bh,184px) 28px}
+#pa{display:grid;height:100vh;height:var(--vh,100dvh);max-width:100vw;overflow:hidden;grid-template-columns:48px minmax(0,1fr) 288px;grid-template-rows:46px minmax(0,1fr) var(--bh,184px) 28px}
 #ptop{grid-column:1/4;grid-row:1;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--bd);background:var(--pn);overflow-x:auto;white-space:nowrap}
 #pa #left{grid-column:1;grid-row:2/5;background:var(--pn)}
 #pa #cv{grid-column:2;grid-row:2}
@@ -187,7 +187,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 .rr{display:flex;justify-content:space-between;font-size:13px}
 .card{background:var(--bg);border-radius:8px;padding:2px 12px}.card div{display:flex;justify-content:space-between;height:30px;align-items:center;border-bottom:1px solid var(--bd)}.card div:last-child{border:0}.card span{color:var(--mu)}
 .mk{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:50}.mk.on{display:flex}
-.dlg{width:405px;max-width:100%;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.dlg{width:405px;max-width:100%;max-height:calc(100vh - 16px);max-height:calc(var(--vh,100dvh) - 16px);overflow-y:auto;background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
 .dlg h3{font-size:17px;display:flex;justify-content:space-between;align-items:center}.dlg p{margin:-6px 0 0;color:var(--mu);font-size:13.5px}
 .amt{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ac);background:var(--bg);border-radius:10px;padding:0 16px;height:54px}.amt b{font-size:26px;color:var(--mu)}.amt input{flex:1;min-width:0;background:none;border:0;font-size:26px;font-weight:600;padding:0}
 .q{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.q button{height:36px;border:1px solid var(--bd);border-radius:8px;font-weight:600;font-size:13px}.q .on{border-color:var(--ac);color:var(--ac)}
@@ -205,7 +205,7 @@ body.fs #left{order:2;flex:none;flex-direction:row;height:46px;border:0;border-t
 @media(orientation:landscape) and (max-height:520px){#pa{grid-template-columns:40px minmax(0,1fr) 220px;grid-template-rows:40px minmax(0,1fr) var(--bh,110px) 0}#foot{display:none}#side{padding:8px;gap:6px}#sim{top:24px;right:60px}}
 @media(max-width:767px) and (orientation:portrait),(max-width:767px) and (orientation:landscape) and (min-height:521px){
 .mo{display:inline}#pa{grid-template-columns:none;grid-template-rows:none}.dlg input{font-size:16px}.spd button{padding:3px 6px}#sim{gap:4px;padding:0 6px}#hdr{font-size:11.5px}
-#pa{display:flex;flex-direction:column;height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+#pa{display:flex;flex-direction:column;height:var(--vh,100dvh);padding-bottom:env(safe-area-inset-bottom)}
 #ptop{order:0;flex:none;height:54px;padding:0 12px;gap:10px}.fund{height:38px;font-size:15px}.box b{font-size:16px}.pbd{font-size:12px}
 #m2{order:1;display:flex;flex:none;min-width:0;height:44px;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--bd);background:var(--pn);overflow:hidden}
 #m2s{flex:0 0 100px;min-width:100px;justify-content:space-between;font-weight:700;font-size:15px}
@@ -287,7 +287,7 @@ body #dock.show{display:block!important}
 body.fs #ptop,body.fs #m2{display:none!important}
 body.fs #pa{padding-top:env(safe-area-inset-top)}
 body.fs #msh{bottom:calc(8px + env(safe-area-inset-bottom))}
-body.fs #tsh{left:auto;right:8px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:132px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100dvh - 64px);overflow-y:auto}
+body.fs #tsh{left:auto;right:8px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:132px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(var(--vh,100dvh) - 64px);overflow-y:auto}
 body.fs #tsh .b{flex:none;height:38px;justify-content:center}
 body.fs #dock{bottom:calc(8px + env(safe-area-inset-bottom))}
 body.fs #sim{top:48px;left:8px;right:auto;max-width:calc(100% - 16px)}body.fs #hdr{top:92px}
@@ -321,7 +321,7 @@ body.fs #pa{grid-template-rows:0 minmax(0,1fr)}
 body.fs:not(.tools) #pa{grid-template-columns:0 minmax(0,1fr)}
 body.fs:not(.tools) #left{display:none!important}
 body.fs #msh,body.fs #dock{left:0}
-body.fs #tsh{left:auto;right:60px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:120px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100dvh - 60px);overflow-y:auto}
+body.fs #tsh{left:auto;right:60px;bottom:auto;top:calc(48px + env(safe-area-inset-top));width:120px;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:6px;border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(var(--vh,100dvh) - 60px);overflow-y:auto}
 body.fs #tsh .b{flex:none;height:34px;justify-content:center}
 body.fs #sim{top:8px}body.fs #hdr{top:44px}
 body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top));right:60px;z-index:30;gap:6px}
@@ -578,6 +578,11 @@ async function req(o,limit,my){let e;for(let i=0;i<3;i++){if(my!=null&&my!=tok)t
 const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;
 const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';
 const lsg=(k,d)=>{try{const v=localStorage.getItem(UP+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+/* Phone browsers can report the screen height wrongly right after the page opens, which pushed the bottom of the page off the screen.
+   The real height is measured now and again when the screen settles. */
+const setVh=()=>{const h=innerHeight;if(h>200)document.documentElement.style.setProperty('--vh',h+'px')};
+setVh();['resize','orientationchange','pageshow','focus'].forEach(e=>addEventListener(e,setVh));if(window.visualViewport)visualViewport.addEventListener('resize',setVh);
+[60,300,900,2000].forEach(ms=>setTimeout(setVh,ms));addEventListener('pointerdown',setVh,{passive:true,once:true});
 const lss=(k,v)=>{try{localStorage.setItem(UP+k,JSON.stringify(v))}catch(e){}};
 let PT=lsg('pt',{});
 if(cloud&&cloud.data&&cloud.data.pt&&!((PT.u||0)>(cloud.data.pt.u||0)))PT=cloud.data.pt;   // the copy saved most recently wins (the cloud copy can be a few seconds behind)
