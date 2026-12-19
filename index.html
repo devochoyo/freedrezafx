@@ -222,6 +222,11 @@ body.fs.mulon #mbar{min-height:44px;padding-top:calc(6px + env(safe-area-inset-t
 body.fs.mulon #fsf{top:3px}body.fs.mulon #fsf .b{height:26px}
 body.fs.mulon #mbar{min-height:32px;padding-top:3px;padding-bottom:3px;padding-right:130px}}
 @media(orientation:landscape) and (max-height:520px){#pz{top:auto;bottom:84px}}body.fs #pz{top:auto;bottom:84px}   /* sideways phone and fullscreen: free pinch sits above the latest arrow, away from the replay buttons */
+/* notch-safe: keep tools clear of the camera cutout in landscape */
+@media(orientation:landscape) and (max-height:520px){
+#app{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+body.fs #fsf{right:calc(60px + env(safe-area-inset-right))}
+}
 </style></head>
 <body class="t-ch">
 <div id="app">
