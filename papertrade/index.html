@@ -1262,11 +1262,12 @@ function prefetch(){const me=++pfT,tk=tok,sym=S.sym;if(!M.length)return;
    pair or switching timeframe does not wait for Deriv. It pauses while you are loading a chart yourself and backs off when Deriv says "slow down". */
 const PF={done:new Set(),fail:{},run:0,N:6};
 async function pfH(sym,g,days){const now=Date.now()/1e3,min=now-days*864e2;let out=[],end='latest';
+ if(g==3600||g==86400){try{const f=await statGet(sym,g==3600?'h1':'d1');if(f&&f.length){const b=f.filter(x=>x.time>=min&&x.time+g<=now);if(b.length){HRW[sym+'|'+g]={c:b,from:b[0].time-min>14*864e2?b[0].time:min,to:b[b.length-1].time+g};return}}}catch(e){}}   // from the free candle file: nothing is downloaded from Deriv or Frankfurter
  for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil(((typeof end=='number'?end:now)-min)/g)+2);if(count<2)break;
   const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4);
   const c=(r.candles||[]).map(toC);if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=min)break;end=c[0].time-1}
  let ht=uniq(out).filter(x=>x.time+g<=now);
- if(g===86400&&ht.length&&ht[0].time-min>14*864e2){const o=await olderD(sym,min,ht[0].time);if(o.length)ht=wk(uniq(o.concat(ht)))}
+ if(g===86400&&ht.length&&ht[0].time-min>14*864e2){try{const o=await olderD(sym,min,ht[0].time);if(o.length)ht=wk(uniq(o.concat(ht)))}catch(e){}}
  if(ht.length)HRW[sym+'|'+g]={c:ht,from:min,to:now}}
 function pfTasks(){const want=HMON()*30.5,cur=S.sym,now=Date.now(),out=[],a=[cur];
  try{(lsg('ptwl',null)||[]).forEach(x=>a.push(x))}catch(e){}try{(mainS.wl||[]).forEach(x=>a.push(x))}catch(e){}
