@@ -36,7 +36,7 @@ input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid 
 #hdr{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;white-space:nowrap;font-size:13px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #wm{position:absolute;left:14px;bottom:36px;z-index:1;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;pointer-events:none;opacity:.85}
 #wm i{color:var(--ac);font-size:22px}
-#jb{display:none;position:absolute;right:76px;bottom:40px;z-index:6;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35)}#jb:hover{background:var(--ac);color:#fff}#jb i{font-size:20px}#pz{position:absolute;right:76px;top:80px;z-index:6;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35);touch-action:manipulation;padding:0}#pz i{font-size:20px}#pz.on{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 0 0 3px rgba(16,185,129,.4),0 2px 10px rgba(0,0,0,.35)}body.mulon #pz{display:none}
+#jb{display:none;position:absolute;right:76px;bottom:40px;z-index:6;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35)}#jb:hover{background:var(--ac);color:#fff}#jb i{font-size:20px}#pz{position:absolute;right:76px;top:80px;z-index:6;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--pn);color:var(--tx);border:1px solid var(--bd);box-shadow:0 2px 10px rgba(0,0,0,.35);touch-action:manipulation;padding:0}#pz i{font-size:12px}#pz.on{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 0 0 2px rgba(16,185,129,.4)}body.mulon #pz{display:none}
 #rp{display:none;position:absolute;top:34px;right:70px;z-index:5;gap:4px;align-items:center;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:3px 6px}
 #xfs{display:none;position:absolute;right:70px;top:8px;z-index:6;border:1px solid var(--bd);border-radius:6px;padding:6px 10px;background:var(--bg)}
 #fb{display:none;position:absolute;z-index:6;gap:4px;align-items:center;background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:3px 6px;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}#fb input[type=color]{width:28px;height:28px;padding:0;border:0;background:none}#fbT{width:110px;padding:5px 8px}#fb select{padding:4px}
@@ -408,7 +408,7 @@ body.fs #fsf{display:flex;position:fixed;top:calc(8px + env(safe-area-inset-top)
    <button id="clk" aria-label="Set session start"></button></div>
   <div id="fb"><input type="color" id="fbC" aria-label="Color"><select id="fbW" aria-label="Line width"><option>1</option><option>2</option><option>3</option><option>4</option></select><input id="fbT" placeholder="Add text…" aria-label="Text"><button class="b" id="fbL" aria-label="Lock"><i class="ph ph-lock-open"></i></button><button class="b" id="fbD" aria-label="Duplicate"><i class="ph ph-copy"></i></button><button class="b" id="fbO" aria-label="Open order" title="Order from this plan" style="display:none"><i class="ph ph-lightning"></i>Order</button><button class="b" id="fbX" aria-label="Delete"><i class="ph ph-trash"></i></button></div>
   <button id="jb" aria-label="Go to latest price" title="Go to latest price"><i class="ph ph-caret-double-right"></i></button>
-  <button id="pz" aria-label="Free pinch zoom" aria-pressed="false" title="Free pinch is OFF: tap to turn it on"><i class="ph ph-magnifying-glass-plus"></i></button>
+  <button id="pz" aria-label="Free pinch zoom" aria-pressed="true" title="Free pinch is ON: tap to limit the zoom"><i class="ph ph-magnifying-glass-plus"></i></button>
  </main>
  <div id="bottom"><div id="rs" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the trades panel" title="Drag to resize · double-click to collapse or expand"></div><div class="tabs"><button data-t="pos">Positions <em id="n1">0</em></button><button data-t="pen">Pending <em id="n2">0</em></button><button data-t="his">History <em id="n3">0</em></button><span class="sp"></span><button class="ca" id="call"><i class="ph ph-x-circle"></i>Close all</button></div><div id="tbl"></div></div>
  <footer id="foot"><span>Simulated market · prices from historical data</span><span id="utc"></span></footer>
@@ -642,7 +642,7 @@ function wk(a){if(!EST_WICKS||!a.length||!a.some(c=>c.ref))return a;
   return Object.assign({},c,{high:Math.max(c.open,c.close)+ru*m*r(1),low:Math.min(c.open,c.close)-rd*m*r(2),est:1})})}
 
 /* ===== CHART ===== */
-const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif',fontSize:11},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},rightPriceScale:{scaleMargins:{top:.08,bottom:.06}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:3}});
+const chart=LightweightCharts.createChart($('#ch'),{autoSize:true,layout:{fontFamily:'Inter,system-ui,sans-serif',fontSize:11},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},rightPriceScale:{scaleMargins:{top:.08,bottom:.06}},timeScale:{timeVisible:true,secondsVisible:false,rightOffset:6,minBarSpacing:lsg('fz',1)?.05:3}});
 /* how many candles to show when a chart opens: about 7 pixels each, so candles stay thick enough to read */
 const vb=()=>Math.max(25,Math.min(120,Math.round(((cvEl.clientWidth||400)-62)/7)-6));
 /* ===== TRADINGVIEW STYLE CANDLES =====
@@ -681,6 +681,8 @@ function idxAt(t,n=D.length){let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=lo+hi>>1
 
 const N=()=>D.length;
 const R={on:0,pick:0},rpStart=()=>{};      // the drawing code expects these replay hooks; paper trade never uses them
+const ZS=lsg('pzs',{});   // zoom (candles on screen) remembered for each timeframe
+function remZ(){try{const r=ts.getVisibleLogicalRange();if(r&&D.length){const w=r.to-r.from;if(w>=3&&w<=5000){ZS[S.tf]=Math.round(w*10)/10;lss('pzs',ZS)}}}catch(e){}}
 let UM=0,PV=null,HITS=[];
 /* tapping the x on a position pill on the chart: handled before the drawing tools see the click */
 document.getElementById('cv').addEventListener('pointerdown',e=>{if(!HITS.length)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
@@ -917,14 +919,14 @@ ser.attachPrimitive({attached:p=>{rq=p.requestUpdate},detached:()=>{rq=null},upd
 /* the round arrow at the bottom right: shows when the latest candle is off screen, and takes you back to it */
 const JB=$('#jb');let jbOn=0;
 function jbUpd(){const r=ts.getVisibleLogicalRange(),n=N(),on=!!(r&&n&&(r.to<n-2||r.from>n));if(on!==jbOn){jbOn=on;JB.style.display=on?'flex':'none'}}
-JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();ts.scrollToRealTime()};
+JB.onclick=()=>{gl=null;pan=null;UM=0;autoP();const r=ts.getVisibleLogicalRange(),w=r?r.to-r.from:0;ts.scrollToRealTime();if(w>=3&&N())ts.setVisibleLogicalRange({from:N()+6-w,to:N()+6})};   // keeps your zoom
 /* FREE PINCH: the round button above the "latest" arrow. Off = the normal limited zoom (never thinner than 3px per candle, so setups never turn choppy).
    On (highlighted) = pinch or zoom out as far as you like. Turning it off puts the chart straight back on the default limited view. */
-const PZ=$('#pz');var FZ=0;
-PZ.onclick=()=>{FZ=FZ?0:1;PZ.classList.toggle('on',!!FZ);PZ.setAttribute('aria-pressed',FZ?'true':'false');PZ.title=FZ?'Free pinch is ON: tap to turn it off':'Free pinch is OFF: tap to turn it on';
- ts.applyOptions({minBarSpacing:FZ?.05:3});
- if(!FZ){gl=null;pan=null;UM=0;autoP();ts.setVisibleLogicalRange({from:N()-vb(),to:N()+6})}
- toast(FZ?'Free pinch ON: pinch as far as you like':'Free pinch OFF: back to the default view')};
+const PZ=$('#pz');var FZ=lsg('fz',1)?1:0;
+const pzUi=()=>{PZ.classList.toggle('on',!!FZ);PZ.setAttribute('aria-pressed',FZ?'true':'false');PZ.title=FZ?'Free pinch is ON: tap to limit the zoom':'Zoom is limited (3px per candle): tap for free pinch'};pzUi();
+PZ.onclick=()=>{FZ=FZ?0:1;lss('fz',FZ);pzUi();
+ ts.applyOptions({minBarSpacing:FZ?.05:3});   // the zoom you have now is kept
+ toast(FZ?'Free pinch ON: pinch as far as you like':'Zoom limited: candles never thinner than 3px')};
 /* started on the next frame, so the rest of the script (replay state etc.) is fully set up before the first run */
 function loop(){requestAnimationFrame(loop);stepPan();jbUpd();lostTick();
  const g=JSON.stringify([L_(),tmp,SEL?L_().indexOf(SEL):-1,S.hide,S.theme,S.sym,D.length,S.tf,SIGX(),BOSON,MSON,CONSON,SESON,CP.n,CP.h,CP.q]);if(g!==sig){sig=g;planAx();if(rq)rq()}fbUpd()}
@@ -1072,7 +1074,8 @@ addEventListener('pointerup',e=>{clearTimeout(GS.tm);if(!GS.on)return;GS.on=0;co
 
 /* ===== LOADING MESSAGE ===== */
 function setLd(t,retry){$('#ld').style.display=t?'flex':'none';$('#ldT').textContent=t||'';$('#ldB').style.display=retry?'':'none';$('#ldS').style.display=retry?'none':''}
-$('#ldB').onclick=()=>{if(!ok)reconnect();startSession(simT||defStart())};
+let RTF=null;   // a timeframe that could not load: Retry tries it again
+$('#ldB').onclick=()=>{if(RTF){const t=RTF;RTF=null;setLd('');if(!ok)reconnect();setTf(t);return}if(!ok)reconnect();startSession(simT||defStart())};
 function live(){}
 function load(){if(!ready_&&!loading)startSession(simT||defStart())}
 function ready(){load();findAV()}
@@ -1168,15 +1171,29 @@ let frkQ=Promise.resolve();
 function frk(url){const run=async()=>{for(let n=0;n<5;n++){let r=null;try{r=await fetch(url)}catch(e){}
   if(r&&(r.ok||(r.status<500&&r.status!=429)))return r;await wait(2e3*(n+1)+Math.random()*500)}throw{message:'No older history'}};
  const p=frkQ.then(()=>wait(400)).then(run);frkQ=p.catch(()=>{});return p}
+/* ===== FREE CANDLE FILES (same files as the main chart, made by the GitHub Action and kept on the branch candle-data) =====
+   1h and daily history comes from these small files; Deriv is only asked for the newest part. If a file cannot be loaded, everything works as before. */
+const CND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/candle-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@candle-data/'],STM={},STX={};
+function statDec(j){const m=Math.pow(10,j.p);let t=0;return j.c.map(r=>{t+=r[0];const o=r[1];return{time:t,open:o/m,high:(o+r[2])/m,low:(o+r[3])/m,close:(o+r[4])/m}})}
+async function statGet(sym,kind){
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const k=kind+'|'+sym;if(STM[k])return STM[k];if(STX[k]&&Date.now()<STX[k])return null;
+ const key='stat|'+k,sv=await dbGet(key);
+ if(sv&&sv.c&&sv.c.length&&Date.now()-sv.at<6*36e5)return STM[k]=sv.c;
+ let miss=0;
+ for(const base of CND){try{const r=await fetch(base+kind+'/'+sym+'.json',{cache:'no-cache'});if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return STM[k]=c}}catch(e){}}
+ if(sv&&sv.c&&sv.c.length)return STM[k]=sv.c;
+ STX[k]=Date.now()+(miss?60:10)*6e4;return null}
 async function loadHT(g,sym,cutX,dd){const cut=cutX||Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut+'|'+(dd||0);if(HTC[key])return{ht:HTC[key],cut};
  const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=dd||(g<=300?cap:Math.min(want,cap,45000*g/864e2)),min=cut-days*864e2;
  const hw=HRW[sym+'|'+g];if(hw&&hw.from<=min&&hw.to>=cut){const ht=hw.c.filter(x=>x.time<cut&&x.time>=min);if(ht.length){HTC[key]=ht;return{ht,cut}}}   // already downloaded in the background: no waiting   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
- let out=[],end=cut-1;
- for(let i=0;i<40;i++){const count=Math.min(5000,Math.ceil((end-min)/g)+2);if(count<2)break;
+ let out=[],end=cut-1,fb=null,lo=min;
+ if(g==3600||g==86400){try{const f=await statGet(sym,g==3600?'h1':'d1');if(f&&f.length){const b=f.filter(x=>x.time>=min&&x.time<cut);if(b.length){fb=b;lo=g==86400?cut:Math.max(min,b[b.length-1].time+1);if(lo>=cut-2*g)lo=cut}}}catch(e){}}   // 1h and daily from the free file; 1D and up take their recent part from 1h candles anyway
+ for(let i=0;lo<cut&&i<40;i++){const count=Math.min(5000,Math.ceil((end-lo)/g)+2);if(count<2)break;
   let r;try{r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,end,count},2e4)}catch(e){if(i==0)throw e;break}
   const c=(r.candles||[]).map(toC).filter(x=>x.time<cut);
-  if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=min)break;end=c[0].time-1}
- let ht=uniq(out),whole=true;
+  if(!c.length||(out.length&&c[0].time>=out[0].time))break;out=c.concat(out);if(c[0].time<=lo)break;end=c[0].time-1}
+ let ht=uniq((fb||[]).concat(out)),whole=true;
  if(g===86400&&ht.length&&ht[0].time-min>14*864e2){try{const o=await olderD(sym,min,ht[0].time);if(o.length)ht=wk(uniq(o.concat(ht)))}catch(e){whole=false;toast('Older daily history is unavailable right now')}}
  if(whole)HTC[key]=ht;return{ht,cut}}
 /* The old candles (before the replay starts) of any timeframe. 2h/4h/8h/1D/1W/1M/1Y are built from 1h or daily candles, exactly like the main chart;
@@ -1251,7 +1268,7 @@ function liveApply(){if(!cur||bk(cur.t)<CUT)return;const b=bk(cur.t),x=D[D.lengt
 function sync(){if(!D.length)return;let k=D.length-1;while(k>0&&D[k-1].time>=SLT)k--;
  try{if(D[k].time<SLT)throw 0;for(;k<D.length;k++)ser.update(D[k])}catch(e){ser.setData(D)}   // if the chart ever disagrees with the data, redraw it from scratch instead of freezing
  SLT=D[D.length-1].time}
-function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length-vb(),to:D.length+6})}
+function fitView(){autoP();ts.setVisibleLogicalRange({from:D.length+6-(ZS[S.tf]||vb()+6),to:D.length+6})}
 function rebuild(){rebuildD();PX=lastPx=mi>0?M[mi-1].close:M[0].open;cur=null;vi=0;LS=null;
  const c=M[mi];if(c&&simT>c.time){silent=1;walkMinute(c,Math.min(.999,(simT-c.time)/60));silent=0}
  liveApply();ser.setData(D);SLT=D.length?D[D.length-1].time:0;fitView();hdr();syncLines();renderLists(1);ui()}
@@ -1381,13 +1398,13 @@ const symUI=()=>{setT('osym',S.sym);$('#sb span').textContent=S.sym;mbl()};
 function theme(){const L=S.theme=='light',g=L?'#f0f3fa':'#1b1f2b',b=L?'#dfe3ec':'#2a2e39';document.body.classList.toggle('light',L);
  chart.applyOptions({layout:{background:{type:'solid',color:L?'#ffffff':'#131722'},textColor:L?'#131722':'#d1d4dc'},grid:{vertLines:{color:g},horzLines:{color:g}},rightPriceScale:{borderColor:b},timeScale:{borderColor:b}});
  $$('#bTh i,#m2t i').forEach(i=>i.className='ph ph-'+(L?'sun':'moon'))}
-async function setTf(t){if(t==S.tf)return;const old=S.tf;S.tf=t;tfUI();persist();
+async function setTf(t){if(t==S.tf){if(RTF){RTF=null;setLd('')}return}remZ();RTF=null;const old=S.tf;S.tf=t;tfUI();persist();
  if(loading||!M.length)return;      // a session is still loading: it picks up the new timeframe by itself
  const my=++tok,sym=S.sym;ready_=0;const lt=setTimeout(()=>{if(my==tok)setLd('Loading '+t+'…')},250);
  try{await online(8e3);if(my!=tok)return;const g=gr();
   const [h]=await Promise.all([loadHTf(S.tf,sym),loadNat(sym,g,M[0].time,M[M.length-1].time+60).catch(()=>{})]);if(my!=tok)return;
   HT=h.ht;CUT=h.cut;rebuild();ready_=1;setLd('');prefetch()}
- catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;setLd('');toast('Couldn’t load '+t+' history')}}
+ catch(e){if(my==tok){S.tf=old;tfUI();persist();ready_=1;RTF=t;setLd('Couldn’t load '+t+' history. Your chart is unchanged.',1)}}
  finally{clearTimeout(lt)}}
 function setSym(s){if(s==S.sym)return;if(POS.length||PEN.length){toast('Close or cancel your open trades before switching pair');return}
  S.sym=s;if(window.__pw)window.__pw(s);symUI();setTool(null);tmp=null;SEL=null;hs.u=[];hs.r=[];ser.applyOptions({priceFormat:{type:'price',precision:PR(s),minMove:1/10**PR(s)}});D=[];M=[];HT=[];mi=0;PX=0;lastPx=null;cur=null;LS=null;SLT=0;ser.setData([]);hdr();syncLines();startSession(simT||defStart())}
@@ -1499,7 +1516,7 @@ $('#clk').onclick=sop;$('#x2').onclick=scl;$('#mask2').onclick=e=>{if(e.target.i
 $('#sgo').onclick=async()=>{const v=$('#sdt').value;if(!v)return;const t=Date.parse(v+':00Z')/1e3;if(!(t>0)||t>Date.now()/1e3-864e2){toast('Pick a date at least a day in the past');return}
  scl();const prev=simT;closeAll('Closed');PEN=[];resetPlans();syncLines();if(!(await startSession(t,1))){toast('No data for that date. Going back to the previous time.');if(prev)await startSession(prev)}};
 /* keep everything saved when the page is left */
-document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();if(cloud)cloud.flush()}});addEventListener('pagehide',()=>persist());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();if(cloud)cloud.flush()}});addEventListener('pagehide',()=>{remZ();persist()});
 /* drag the bar above the trades panel to make it taller or shorter (double-click: collapse / expand) */
 (function(){const rs=$('#rs'),pa=$('#pa'),MIN=37,set=h=>{h=Math.round(Math.max(MIN,Math.min(h,pa.clientHeight*.7)));S.bh=h;pa.style.setProperty('--bh',h+'px')};
  if(S.bh>0)set(S.bh);let st=null;
