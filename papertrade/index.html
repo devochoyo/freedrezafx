@@ -1167,7 +1167,8 @@ async function synM(sym,s,e){const f=await statGet(sym,'h1');if(!f||!f.length)re
  return out}
 async function getM(sym,s,my){let miss=0;
  for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s+60>nowS)return[];const e=s+SPAN*60;
-  const c=await fetchM(sym,s,e,my);if(c.length)return healM(sym,c,s,my);
+  let c;try{c=await fetchM(sym,s,e,my)}catch(x){if(my!=null&&my!=tok)return[];if(s<nowS-7200){const sy=await synM(sym,s,e).catch(()=>[]);if(sy.length){if(!HRY){HRY=1;toast('Hourly replay: Deriv minute data is not available, so movement inside each hour is simulated')}return sy}}throw x}
+  if(c.length)return healM(sym,c,s,my);
   if(closedAt(sym,s)&&closedAt(sym,e)){s=e+60;continue}              // a whole weekend with no trading: normal
   if(s+300>nowS)return[];                                              // caught up with the live market: nothing newer exists yet
   if(++miss<=2&&!HRY){await wait(600*miss);continue}
