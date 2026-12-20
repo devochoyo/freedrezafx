@@ -503,7 +503,38 @@ async function statGet(sym,kind){
  for(const base of CND){try{const r=await fetch(base+kind+'/'+sym+'.json',{cache:'no-cache'});if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return STM[k]=c}}catch(e){}}
  if(sv&&sv.c&&sv.c.length)return STM[k]=sv.c;
  STX[k]=Date.now()+(miss?60:10)*6e4;return null}
+/* ===== FREE MINUTE FILES (branch minute-data, made by the GitHub Action "Minute candle data") =====
+   1-minute candles, one small file per pair per month. 1m, 3m, 5m, 10m, 15m and 30m candles (chart and Bar Replay) are built from them in memory,
+   so Deriv is only asked for the newest days. If a month file does not exist (pair or year not built), everything works exactly as before. */
+const MND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/minute-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@minute-data/'],MNM={},MNX={};
+const mkey=t=>{const d=new Date(t*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+async function monthGet(sym,k){
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const id=sym+'|'+k;if(MNM[id])return MNM[id];if(MNX[id]&&Date.now()<MNX[id])return null;
+ const key='m1|'+id,sv=await dbGet(key),ym=k.split('-').map(Number),old=Date.now()/1e3-Date.UTC(ym[0],ym[1],1)/1e3>4*864e2;
+ if(sv&&sv.c&&sv.c.length&&(old||Date.now()-sv.at<6*36e5))return MNM[id]=sv.c;   // finished months never change: kept on this device for good
+ let miss=0;
+ for(const base of MND){try{const r=await fetch(base+'m1/'+sym+'/'+k+'.json');if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return MNM[id]=c}}catch(e){}}
+ if(sv&&sv.c&&sv.c.length)return MNM[id]=sv.c;
+ MNX[id]=Date.now()+(miss?30:3)*6e4;return null}
+/* 1-minute candles with time in [s,e). Every month in the range must exist, otherwise null (Deriv is used as before). The answer has .cov = time of the last minute the files know. */
+async function minRange(sym,s,e){
+ const ks=[],d=new Date(Date.UTC(new Date(s*1e3).getUTCFullYear(),new Date(s*1e3).getUTCMonth(),1));
+ for(;d.getTime()/1e3<e;d.setUTCMonth(d.getUTCMonth()+1))ks.push(mkey(d.getTime()/1e3));
+ if(!ks.length||ks.length>40)return null;
+ const fl=await Promise.all(ks.map(k=>monthGet(sym,k)));
+ if(fl.some(x=>!x))return null;
+ const lo=Math.ceil(s/60)*60,r=[].concat(...fl).filter(c=>c.time>=lo&&c.time<e);r.cov=fl[fl.length-1][fl[fl.length-1].length-1].time;return r}
+function aggM(m,g){const out=[];for(const c of m){const t=Math.floor(c.time/g)*g,l=out[out.length-1];if(l&&l.time===t){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else out.push({time:t,open:c.open,high:c.high,low:c.low,close:c.close})}return out}
+/* the last `days` days of 1m-30m candles: old part from the minute files, only the newest part from Deriv */
+async function histM(sym,g,days,my,strict){
+ const now=Date.now()/1e3,from=Math.ceil((now-days*864e2)/g)*g,m=await minRange(sym,from,now);
+ if(!m||!m.length)return null;if(gone(my))return[];
+ const base=aggM(m,g);let tail=[];
+ try{tail=await phist(CAT[sym].d,g,Math.ceil((now-m.cov)/864e2)+1,my,strict)}catch(e){}
+ if(gone(my))return[];return merge(base,tail)}
 async function hist(sym,g,days,my,strict){
+ if(g>=60&&g<3600&&days>2&&!CAT[sym].idx){try{const r=await histM(sym,g,days,my,strict);if(r)return r}catch(e){}}   // 1m-30m: minute files first
  if(g==3600&&days>5){try{const s=await statGet(sym,'h1');if(s&&s.length){const now=Date.now()/1e3,last=s[s.length-1].time;
    if(now-last<30*864e2){const base=s.filter(c=>c.time>=now-days*864e2);let tail=[];
     try{tail=await phist(CAT[sym].d,g,Math.ceil((now-last)/864e2)+2,my,strict)}catch(e){}   // only the newest part comes from Deriv
