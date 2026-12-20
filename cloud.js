@@ -8,7 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, onSnapshot, setDoc
+  doc, onSnapshot, setDoc, getDocFromServer
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./config.js";
 
@@ -96,34 +96,49 @@ if (configured) {
   const status = (text) => { if (cloud.onStatus) cloud.onStatus(text); };
   const ref = (n) => doc(db, "users", cloud.uid, "data", n);
 
-  // Watch the three documents. Fires once with what is saved, then again whenever another device changes it.
+  // Handles one snapshot of one document (from the live listener or from a direct server check).
+  function apply(n, snap) {
+    if (snap.metadata.hasPendingWrites) return;                  // that is just our own save coming back
+    if (!snap.exists() && snap.metadata.fromCache) return;       // nothing stored on this device yet: wait for the server
+    const first = !state[n].loaded;
+    state[n].loaded = true;
+    const json = snap.exists() ? snap.data().json : null;
+    if (first) {
+      state[n].json = json;
+      if (json != null) {
+        delete waiting[n];                                       // first look at the cloud: the cloud copy wins
+        try { cloud.data[n] = JSON.parse(json); } catch (e) { return; }
+        if (handlers && handlers[n]) handlers[n](cloud.data[n]);
+      }
+      if (Object.keys(waiting).length) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
+      return;
+    }
+    if (json == null || json === state[n].json) return;          // nothing new
+    state[n].json = json;
+    if (n in waiting) return;                                    // this device has newer unsaved edits: they will be saved next
+    try { cloud.data[n] = JSON.parse(json); } catch (e) { return; }
+    if (handlers && handlers[n]) handlers[n](cloud.data[n]);
+  }
+
+  // Watch the documents. Fires once with what is saved, then again whenever another device changes it.
+  // includeMetadataChanges matters: for a document that does not exist yet, the server's "it is empty" answer is a
+  // metadata-only change, and without this the document never counted as loaded, so it could never be created.
   function listen() {
     if (listeningFor === cloud.uid) return;
     listeningFor = cloud.uid;
     NAMES.forEach((n) => {
-      onSnapshot(ref(n), (snap) => {
-        if (snap.metadata.hasPendingWrites) return;                  // that is just our own save coming back
-        if (!snap.exists() && snap.metadata.fromCache) return;       // nothing stored on this device yet: wait for the server
-        const first = !state[n].loaded;
-        state[n].loaded = true;
-        const json = snap.exists() ? snap.data().json : null;
-        if (first) {
-          state[n].json = json;
-          if (json != null) {
-            delete waiting[n];                                       // first look at the cloud: the cloud copy wins
-            try { cloud.data[n] = JSON.parse(json); } catch (e) { return; }
-            if (handlers && handlers[n]) handlers[n](cloud.data[n]);
-          }
-          if (Object.keys(waiting).length) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
-          return;
-        }
-        if (json == null || json === state[n].json) return;          // nothing new
-        state[n].json = json;
-        if (n in waiting) return;                                    // this device has newer unsaved edits: they will be saved next
-        try { cloud.data[n] = JSON.parse(json); } catch (e) { return; }
-        if (handlers && handlers[n]) handlers[n](cloud.data[n]);
-      }, () => status("Cloud sync problem. Check your Firestore rules."));
+      onSnapshot(ref(n), { includeMetadataChanges: true }, (snap) => apply(n, snap),
+        () => status("Cloud sync problem. Check your Firestore rules."));
     });
+  }
+
+  // Safety net: if a document still has not loaded but this device has changes to save, ask the server directly
+  const checking = {};
+  async function confirmServer(n) {
+    if (checking[n] || state[n].loaded) return;
+    checking[n] = true;
+    try { apply(n, await getDocFromServer(ref(n))); } catch (e) { /* offline: try again next round */ }
+    checking[n] = false;
   }
 
   // Waits (up to 6 seconds) until the saved data has arrived, so the app opens with it
@@ -152,6 +167,7 @@ if (configured) {
     clearTimeout(saveTimer);
     const ready = Object.keys(waiting).filter((n) => state[n].loaded);
     if (Object.keys(waiting).length > ready.length) saveTimer = setTimeout(flush, 2000);   // some documents have not arrived yet
+    Object.keys(waiting).filter((n) => !state[n].loaded).forEach(confirmServer);
     let failed = false;
     await Promise.all(ready.map(async (n) => {
       const json = waiting[n];
