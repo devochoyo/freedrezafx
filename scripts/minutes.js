@@ -6,6 +6,7 @@
 //
 // Settings (environment variables, all optional):
 //   M1_YEARS   how many years of minutes to keep (default 3)
+//   LONG_PAIRS / LONG_YEARS   the main pairs keep more years (default XAUUSD EURUSD GBPUSD GBPJPY, 8 years)
 //   PAIRS      pairs to build (default: gold and the main pairs below)
 //   ONLY       comma list that replaces PAIRS for one run, e.g. XAUUSD,EURUSD
 //   BUDGET_MIN stop starting new months after this many minutes (default 300), the next run continues (newest months first)
@@ -17,6 +18,9 @@ const path = require("path");
 const OUT = process.env.OUT || "minutes-data";
 const YEARS = +(process.env.M1_YEARS || 3);
 const BUDGET_MIN = +(process.env.BUDGET_MIN || 300);
+const LONG_YEARS = +(process.env.LONG_YEARS || 8);   // the main pairs keep this many years (same depth as the 1 hour files)
+const LONG = (process.env.LONG_PAIRS || "XAUUSD EURUSD GBPUSD GBPJPY").split(/[ ,]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
+const yearsFor = sym => (LONG.includes(sym) ? LONG_YEARS : YEARS);
 const MOCK = process.env.MOCK === "1";
 const ONLY = (process.env.ONLY || "").split(/[ ,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
 const DEFAULT = "XAUUSD EURUSD GBPUSD USDJPY GBPJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY EURGBP AUDJPY";
@@ -90,15 +94,15 @@ const weekendFlat = c => {
 };
 
 const keyOf = (y, m) => y + "-" + String(m + 1).padStart(2, "0");
-function months(t) {   // newest first
-  const d0 = new Date((t - YEARS * 365 * 86400) * 1e3), n = new Date(t * 1e3), out = [];
+function months(t, years) {   // newest first
+  const d0 = new Date((t - years * 365 * 86400) * 1e3), n = new Date(t * 1e3), out = [];
   let y = d0.getUTCFullYear(), m = d0.getUTCMonth();
   while (y < n.getUTCFullYear() || (y === n.getUTCFullYear() && m <= n.getUTCMonth())) { out.push([y, m]); if (++m > 11) { m = 0; y++; } }
   return out.reverse();
 }
 
 async function update(sym, start) {
-  const t = now(), list = months(t), dir = path.join(OUT, "m1", sym);
+  const t = now(), list = months(t, yearsFor(sym)), dir = path.join(OUT, "m1", sym);
   let got = 0, left = 0, last = 0;
   for (const [y, m] of list) {
     const a = Date.UTC(y, m, 1) / 1e3, end = Date.UTC(y, m + 1, 1) / 1e3, file = path.join(dir, keyOf(y, m) + ".json");

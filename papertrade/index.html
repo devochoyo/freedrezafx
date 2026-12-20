@@ -1227,14 +1227,15 @@ async function statGet(sym,kind){
    timeframe no longer waits for Deriv. Deriv is only asked for what the files do not have (the newest days, or pairs/years not in the files). */
 const MND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/minute-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@minute-data/'],MNM={},MNX={};
 const mkey=t=>{const d=new Date(t*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+function mset(id,c){const ks=Object.keys(MNM);if(ks.length>=10)delete MNM[ks[0]];return MNM[id]=c}   // at most 10 months in memory: long sessions on old dates stay light
 async function monthGet(sym,k){
  const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
  const id=sym+'|'+k;if(MNM[id])return MNM[id];if(MNX[id]&&Date.now()<MNX[id])return null;
  const key='m1|'+id,sv=await dbGet(key),ym=k.split('-').map(Number),old=Date.now()/1e3-Date.UTC(ym[0],ym[1],1)/1e3>4*864e2;
- if(sv&&sv.c&&sv.c.length&&(old||Date.now()-sv.at<6*36e5))return MNM[id]=sv.c;   // finished months never change: kept on this device for good
+ if(sv&&sv.c&&sv.c.length&&(old||Date.now()-sv.at<6*36e5))return mset(id,sv.c);   // finished months never change: kept on this device for good
  let miss=0;
- for(const base of MND){try{const r=await fetch(base+'m1/'+sym+'/'+k+'.json');if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return MNM[id]=c}}catch(e){}}
- if(sv&&sv.c&&sv.c.length)return MNM[id]=sv.c;
+ for(const base of MND){try{const r=await fetch(base+'m1/'+sym+'/'+k+'.json');if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return mset(id,c)}}catch(e){}}
+ if(sv&&sv.c&&sv.c.length)return mset(id,sv.c);
  MNX[id]=Date.now()+(miss?30:3)*6e4;return null}
 /* 1-minute candles with time in [s,e). strict: every month must exist and reach e (used for old candles). Not strict: the months that exist, from the start.
    The answer has .cov = time of the last minute the files know about; null means the files cannot help (Deriv is used as before). */
