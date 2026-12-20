@@ -1602,6 +1602,9 @@ if(cloud)cloud.onStatus=t=>{if(/Not saved|problem/i.test(t))toast(t)};
 theme();symUI();tfUI();spUI();pBtn();setTool(null);$('#bHide i').className='ph ph-eye'+(S.hide?'-slash':'');
 ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
 renderLists(1);ui(1);requestAnimationFrame(frame);conn();
+/* TEMP sync debug badge (dbg1): remove once balances sync */
+(function(){const d=document.createElement('div');d.style.cssText='position:fixed;left:2px;top:2px;z-index:99999;font:9px/1.25 monospace;color:#0f0;background:rgba(0,0,0,.7);padding:2px 4px;pointer-events:none;max-width:90vw;word-break:break-all';document.body.appendChild(d);
+const up=()=>{const c=window.CLOUD,r=c&&c.data&&c.data.pt;d.textContent='dbg1 | '+(c&&c.uid?(c.email||'?')+' uid:'+c.uid.slice(0,8):'NO CLOUD')+' | cloud pt: '+(r?'yes bal '+Math.round(r.a&&r.a.bal)+' u '+(r.u||0):'NONE')+' | this device bal '+Math.round(A.bal)};up();setInterval(up,1500)})();
 
 /* ===== mobile: timeframe dropdown, menu, fullscreen, trades sheet ===== */
 (function(){const B=document.body,tsh=$('#tsh'),msh=$('#msh'),dk=$('#dock');
