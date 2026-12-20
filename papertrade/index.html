@@ -608,8 +608,11 @@ let simT=PT.t||0;
 /* the clock may never be earlier than the newest trade event, otherwise replaying the gap can hit stop loss / take profit on a trade that did not exist yet */
 const lastEvt=()=>Math.max(0,...POS.map(p=>+p.t||0),...PEN.map(o=>+o.t||0),HIS[0]?+HIS[0].tc||0:0);
 if(simT<lastEvt())simT=lastEvt();
-const snapPT=()=>({u:Date.now(),a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,rp:S.rp,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh,dk:S.dk}});
-function persist(){const o=snapPT();lss('pt',o);if(cloud)cloud.save('pt',o)}
+/* u = time of the last REAL change to account/trades/drawings (not the last save), so a device that just opened with defaults never looks newer than the cloud */
+const ptSig=()=>JSON.stringify([A,POS,PEN,HIS.slice(0,300),DR,NID]);
+let PTU=+PT.u||0,PTS=ptSig();
+const snapPT=()=>{const g=ptSig();if(g!==PTS){PTS=g;PTU=Date.now()}return {u:PTU,a:A,pos:POS,pen:PEN,his:HIS.slice(0,300),dr:DR,nid:NID,t:Math.round(simT),s:{sym:S.sym,tf:S.tf,theme:S.theme,hide:S.hide,lot:S.lot,rp:S.rp,slp:S.slp,tpp:S.tpp,sp:S.sp,bh:S.bh,dk:S.dk}}};
+function persist(){const o=snapPT();lss('pt',o);if(cloud&&o.u>0)cloud.save('pt',o)}
 const persistLocal=()=>lss('pt',snapPT());
 const save=persist;
 let remotePTSeen=!!(cloud&&cloud.data&&cloud.data.pt);
@@ -617,7 +620,7 @@ function applyCloudPT(remote){
  if(!remote||typeof remote!=='object')return;
  if(!remotePTSeen&&(remote.u||0)<(+(lsg('pt',{}).u)||0)){remotePTSeen=true;return}   // this device already has newer data than the cloud
  const first=!remotePTSeen,beforeSym=S.sym,beforeTf=S.tf,beforeT=simT;
- remotePTSeen=true;PT=remote;
+ remotePTSeen=true;PT=remote;PTU=+remote.u||0;
  if(remote.a&&typeof remote.a==='object')Object.assign(A,remote.a);
  if(!Number.isFinite(A.bal))A.bal=10000;
  POS=Array.isArray(remote.pos)?remote.pos:[];PEN=Array.isArray(remote.pen)?remote.pen:[];
@@ -631,7 +634,7 @@ function applyCloudPT(remote){
   speed=S.sp||15;document.body.classList.toggle('dkh',!!S.dk);theme();symUI();tfUI();spUI();
   ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
  }
- lss('pt',remote);syncLines();ui(1);
+ PTS=ptSig();lss('pt',remote);syncLines();ui(1);
  if(first&&(beforeSym!==S.sym||beforeTf!==S.tf||Math.abs(beforeT-simT)>60))startSession(simT||defStart());
 }
 /* ===== CONTRACT MATHS (spread is fixed per pair and handled here) ===== */
@@ -1595,6 +1598,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();
  addEventListener('resize',()=>{if(S.bh>0)set(S.bh)})})();
 /* ===== INIT ===== */
 if(cloud)cloud.listen({s(){},dr(){},tr(){},pt:applyCloudPT});
+if(cloud)cloud.onStatus=t=>{if(/Not saved|problem/i.test(t))toast(t)};
 theme();symUI();tfUI();spUI();pBtn();setTool(null);$('#bHide i').className='ph ph-eye'+(S.hide?'-slash':'');
 ser.applyOptions({priceFormat:{type:'price',precision:PR(S.sym),minMove:1/10**PR(S.sym)}});
 renderLists(1);ui(1);requestAnimationFrame(frame);conn();
