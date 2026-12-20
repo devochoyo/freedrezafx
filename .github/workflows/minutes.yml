@@ -1,0 +1,54 @@
+name: Minute candle data
+on:
+  schedule:
+    - cron: "50 23 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these pairs, e.g. XAUUSD,EURUSD (leave empty for the default list)"
+        required: false
+        default: ""
+      years:
+        description: "Years of minutes to keep (default 3)"
+        required: false
+        default: "3"
+  push:
+    paths: [".github/workflows/minutes.yml", "scripts/minutes.js"]
+permissions:
+  contents: write
+concurrency: minutes
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Get the files made by the last run
+        run: |
+          mkdir -p minutes-data
+          if git ls-remote --exit-code --heads origin minute-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin minute-data
+            git archive FETCH_HEAD | tar -x -C minutes-data
+          fi
+      - name: Download new minute candles
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+          M1_YEARS: ${{ github.event.inputs.years }}
+        run: |
+          npm install --no-save dukascopy-node@1.52.0
+          node scripts/minutes.js
+      - name: Save the files on the branch minute-data
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd minutes-data
+          git init -q
+          git checkout -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Update minute history"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data:minute-data

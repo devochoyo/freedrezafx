@@ -1168,6 +1168,7 @@ async function synM(sym,s,e){const f=await statGet(sym,'h1');if(!f||!f.length)re
  return out}
 async function getM(sym,s,my){let miss=0;
  for(let i=0;i<14;i++){if(my!=null&&my!=tok)return[];const nowS=Date.now()/1e3;if(s+60>nowS)return[];const e=s+SPAN*60;
+  {const st=await minRange(sym,s,e,false).catch(()=>null);if(my!=null&&my!=tok)return[];if(st){if(st.length)return st;if(st.cov>=e){s=e+60;continue}}}   // the free minute files first; a window with nothing in it inside the files is a closed market
   let c;try{c=await fetchM(sym,s,e,my)}catch(x){if(my!=null&&my!=tok)return[];if(s<nowS-7200){const sy=await synM(sym,s,e).catch(()=>[]);if(sy.length){if(!HRY){HRY=1;toast('Hourly replay: Deriv minute data is not available, so movement inside each hour is simulated')}return sy}}throw x}
   if(c.length)return healM(sym,c,s,my);
   if(closedAt(sym,s)&&closedAt(sym,e)){s=e+60;continue}              // a whole weekend with no trading: normal
@@ -1221,9 +1222,35 @@ async function statGet(sym,kind){
  for(const base of CND){try{const r=await fetch(base+kind+'/'+sym+'.json',{cache:'no-cache'});if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return STM[k]=c}}catch(e){}}
  if(sv&&sv.c&&sv.c.length)return STM[k]=sv.c;
  STX[k]=Date.now()+(miss?60:10)*6e4;return null}
+/* ===== FREE MINUTE FILES (branch minute-data, made by the GitHub Action "Minute candle data") =====
+   1-minute candles, one small file per month. Every timeframe from 1m to 30m is built from them in memory, so jumping to a date and switching
+   timeframe no longer waits for Deriv. Deriv is only asked for what the files do not have (the newest days, or pairs/years not in the files). */
+const MND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/minute-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@minute-data/'],MNM={},MNX={};
+const mkey=t=>{const d=new Date(t*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+async function monthGet(sym,k){
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const id=sym+'|'+k;if(MNM[id])return MNM[id];if(MNX[id]&&Date.now()<MNX[id])return null;
+ const key='m1|'+id,sv=await dbGet(key),ym=k.split('-').map(Number),old=Date.now()/1e3-Date.UTC(ym[0],ym[1],1)/1e3>4*864e2;
+ if(sv&&sv.c&&sv.c.length&&(old||Date.now()-sv.at<6*36e5))return MNM[id]=sv.c;   // finished months never change: kept on this device for good
+ let miss=0;
+ for(const base of MND){try{const r=await fetch(base+'m1/'+sym+'/'+k+'.json');if(r.status==404){miss=1;break}if(!r.ok)continue;const c=statDec(await r.json());if(c.length){dbPut(key,{at:Date.now(),c});return MNM[id]=c}}catch(e){}}
+ if(sv&&sv.c&&sv.c.length)return MNM[id]=sv.c;
+ MNX[id]=Date.now()+(miss?30:3)*6e4;return null}
+/* 1-minute candles with time in [s,e). strict: every month must exist and reach e (used for old candles). Not strict: the months that exist, from the start.
+   The answer has .cov = time of the last minute the files know about; null means the files cannot help (Deriv is used as before). */
+async function minRange(sym,s,e,strict){
+ const ks=[],d=new Date(Date.UTC(new Date(s*1e3).getUTCFullYear(),new Date(s*1e3).getUTCMonth(),1));
+ for(;d.getTime()/1e3<e;d.setUTCMonth(d.getUTCMonth()+1))ks.push(mkey(d.getTime()/1e3));
+ if(!ks.length||ks.length>6)return null;
+ const fl=await Promise.all(ks.map(k=>monthGet(sym,k)));let out=[],cov=0;
+ for(let i=0;i<fl.length;i++){if(!fl[i]){if(strict||!i)return null;break}out=out.concat(fl[i]);cov=fl[i][fl[i].length-1].time}
+ if(strict&&cov<e-187200)return null;   // the files stop well before the replay start (more than a weekend): do not leave a hole
+ const lo=Math.ceil(s/60)*60,r=out.filter(c=>c.time>=lo&&c.time<e);r.cov=cov;return r}
+function aggM(m,g){const out=[];for(const c of m){const t=Math.floor(c.time/g)*g,l=out[out.length-1];if(l&&l.time===t){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else out.push({time:t,open:c.open,high:c.high,low:c.low,close:c.close})}return out}
 async function loadHT(g,sym,cutX,dd){const cut=cutX||Math.ceil(M[0].time/g)*g,key=sym+'|'+g+'|'+cut+'|'+(dd||0);if(HTC[key])return{ht:HTC[key],cut};
  const want=HMON()*30.5,cap=g<=60?5:g<=180?14:g<=300?30:g<=1800?90:g<3600?366:3700,days=dd||(g<=300?cap:Math.min(want,cap,45000*g/864e2)),min=cut-days*864e2;
  const hw=HRW[sym+'|'+g];if(hw&&hw.from<=min&&hw.to>=cut){const ht=hw.c.filter(x=>x.time<cut&&x.time>=min);if(ht.length){HTC[key]=ht;return{ht,cut}}}   // already downloaded in the background: no waiting   /* 1h and above follow the Data window you chose (up to 45,000 candles); 30m and below keep their fixed depth */
+ if(g>=60&&g<3600){try{const m=await minRange(sym,min,cut,true);if(m&&m.length){const ht=aggM(m,g).filter(x=>x.time<cut);if(ht.length){HTC[key]=ht;return{ht,cut}}}}catch(e){}}   // 1m-30m from the free minute files: no waiting for Deriv
  let out=[],end=cut-1,fb=null,lo=min;
  if(g==3600||g==86400){try{const f=await statGet(sym,g==3600?'h1':'d1');if(f&&f.length){const b=f.filter(x=>x.time>=min&&x.time<cut);if(b.length){fb=b;lo=g==86400?cut:Math.max(min,b[b.length-1].time+1);if(lo>=cut-2*g)lo=cut}}}catch(e){}}   // 1h and daily from the free file; 1D and up take their recent part from 1h candles anyway
  for(let i=0;lo<cut&&i<40;i++){const count=Math.min(5000,Math.ceil((end-lo)/g)+2);if(count<2)break;
@@ -1256,6 +1283,7 @@ async function loadNat(sym,g,from,to){if(g<=60){if(g===gr())NAT={};return}
  const f0=Math.floor(from/g)*g,k=sym+'|'+g;let c=NATC[k];if(!c||c.from>f0||(c.to&&c.to<f0))c=NATC[k]={from:f0,to:0,map:{}};
  const nset=()=>{if(g===gr())NAT=isBuilt(S.tf,sym)?natB(c,sym):c.map};nset();let s0=c.to>f0?c.to:f0;
  if(c.to&&c.to+g>to)return;   // nothing new can have finished since the last download
+ try{const m=await minRange(sym,s0,to,false);if(m){aggM(m,g).forEach(x=>{if(x.time+g<=m.cov+60){c.map[x.time]=x;if(x.time+g>c.to)c.to=x.time+g}});if(m.cov+60>=to){c.to=Math.max(c.to,Math.floor(to/g)*g);nset();return}s0=c.to>f0?c.to:f0;nset()}}catch(e){}
  try{for(let i=0;i<10;i++){const r=await req({ticks_history:CAT[sym].d,style:'candles',granularity:g,start:s0,end:to>Date.now()/1e3?'latest':Math.floor(to),count:5000},2e4);
   const a=(r.candles||[]).map(toC);if(!a.length)break;const fin=Date.now()/1e3-5;a.forEach(x=>{if(x.time+g<=fin){c.map[x.time]=x;if(x.time+g>c.to)c.to=x.time+g}});if(a.length<5000)break;s0=a[a.length-1].time+g}}finally{nset()}}
 /* after a session loads, the other timeframes are downloaded quietly in the background (nearest first), so switching shows the chart straight away */
