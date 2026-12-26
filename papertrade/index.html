@@ -455,7 +455,7 @@ body.fs #tsh,body.fs #fsf{right:calc(60px + env(safe-area-inset-right))}
 <div id="fsf"><button class="b" id="fsT" aria-label="Timeframe" aria-haspopup="true"><span>1h</span><i class="ph ph-caret-down"></i></button><button class="b" id="fsD" aria-label="Drawing tools"><i class="ph ph-pencil-simple"></i></button><button class="b" id="fsM" aria-label="Menu"><i class="ph ph-dots-three-outline-vertical"></i></button><button class="b" id="fsX">Exit</button></div>
 <div id="modal"><div class="mod"><h3><span>Change Symbol</span><button class="b" id="mX" aria-label="Close"><i class="ph ph-x"></i></button></h3>
  <div class="sr"><input id="q" placeholder="Search (e.g. EURUSD, XAUUSD, BTCUSD)…" autocomplete="off"></div>
- <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Synthetic">Synthetic</button></div>
+ <div id="chips"><button class="b on" data-c="All">All</button><button class="b" data-c="Forex">Forex</button><button class="b" data-c="Crypto">Crypto</button><button class="b" data-c="Commodities">Commodities</button><button class="b" data-c="Indices">Indices</button><button class="b" data-c="Synthetic">Synthetic</button></div>
  <div id="rows"></div></div></div>
 <div class="mk" id="mask"><div class="dlg" role="dialog" aria-label="Fund account"><div class="grab"></div>
  <h3>Fund account<button id="xc" aria-label="Close"><i class="ph ph-x"></i></button></h3><p>Virtual money for practice. Add any amount, as often as you like.</p>
@@ -508,7 +508,7 @@ const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candle
 /* TradingView-style forex bars (same rules as the main chart): 2h/4h/8h/1D/1W/1M/1Y candles of real forex and metal pairs (frx...) are anchored to the 17:00 New York open (22:00 UTC in winter, 21:00 UTC in summer). Crypto and synthetic indices keep the exchange grid. */
 const TVAG={'2h':7200,'4h':14400,'8h':28800};
 const TVDAY={'1D':1,'1W':1,'1M':1,'1Y':1};
-const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!((TVAG[t]||TVDAY[t])&&c&&c.d&&/^frx/.test(c.d))};
+const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!((TVAG[t]||TVDAY[t])&&c&&c.d&&/^(frx|OTC_)/.test(c.d))};
 const isBuilt=(t,s)=>isAg(t)||isTV(t,s);   // candles of this timeframe are built from smaller downloaded candles
 const FG=(t,s)=>isTV(t,s)?3600:TF[t];      // granularity that is downloaded and folded into the candles (1h for every TradingView-style timeframe)
 const nyF=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}),nyC={};
@@ -538,6 +538,8 @@ const fxn=s=>(CN[s.slice(0,3)]||s.slice(0,3))+' / '+(CN[s.slice(3)]||s.slice(3))
 /* The rest of the forex pairs (all majors and crosses, then the common exotics). x:1 = only shown once Deriv confirms it has the pair, see findAV() */
 'AUDNZD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURNZD GBPAUD GBPCAD GBPCHF GBPNZD NZDCAD NZDCHF NZDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR USDTRY USDHKD USDCNH USDDKK USDCZK USDHUF USDILS USDTHB EURNOK EURSEK EURPLN EURTRY EURDKK EURCZK EURHUF EURZAR GBPNOK GBPSEK GBPPLN GBPZAR AUDPLN AUDSGD NZDSGD SGDJPY ZARJPY NOKJPY SEKJPY'.split(' ').forEach(s=>CAT[s]={n:fxn(s),c:'Forex',d:'frx'+s,x:1});
 CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:'Bitcoin / U.S. Dollar',c:'Crypto',d:'cryBTCUSD'};
+const USIDX={NAS100:1,US30:1};
+CAT.NAS100={n:'US Tech 100 (Nasdaq)',c:'Indices',d:'OTC_NDX'};CAT.US30={n:'Wall Street 30 (Dow Jones)',c:'Indices',d:'OTC_DJI'};
 /* Deriv synthetic indices: [our ticker, Deriv symbol, name, price decimals]. They trade 24/7. */
 const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 Index',3],['V50','R_50','Volatility 50 Index',4],['V75','R_75','Volatility 75 Index',4],['V100','R_100','Volatility 100 Index',2],
  ['V10S','1HZ10V','Volatility 10 (1s) Index',2],['V25S','1HZ25V','Volatility 25 (1s) Index',2],['V50S','1HZ50V','Volatility 50 (1s) Index',2],['V75S','1HZ75V','Volatility 75 (1s) Index',2],['V100S','1HZ100V','Volatility 100 (1s) Index',2],
@@ -547,8 +549,8 @@ const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 I
  ['BULL','RDBULL','Bull Market Index',4],['BEAR','RDBEAR','Bear Market Index',4]];
 SYN.forEach(([k,d,n,p])=>CAT[k]={n,c:'Synthetic',d,syn:p});
 const isSyn=s=>!!(CAT[s]&&CAT[s].syn!=null);
-const PR=s=>isSyn(s)?CAT[s].syn:s.endsWith('JPY')||s.endsWith('HUF')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
-const PIP=s=>isSyn(s)?10**-CAT[s].syn:s.endsWith('JPY')||s.endsWith('HUF')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
+const PR=s=>isSyn(s)?CAT[s].syn:s.endsWith('JPY')||s.endsWith('HUF')?3:(USIDX[s]||s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
+const PIP=s=>isSyn(s)?10**-CAT[s].syn:s.endsWith('JPY')||s.endsWith('HUF')?.01:USIDX[s]?1:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 
 let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)};
 let cp=null;const confirm2=(m,fn)=>{if(cp==m){cp=null;fn()}else{cp=m;toast(m+' — click again to confirm');setTimeout(()=>cp=null,3500)}};
@@ -639,11 +641,11 @@ function applyCloudPT(remote){
 }
 /* ===== CONTRACT MATHS (spread is fixed per pair and handled here) ===== */
 const QU={JPY:1/150,CAD:1/1.38,CHF:1/.88,GBP:1.27,AUD:.65,EUR:1.08,NZD:.6,USD:1};
-const CS=s=>isSyn(s)?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5,LEV=s=>isSyn(s)?100:s=='BTCUSD'?100:500;
-const SPRT={EURUSD:.00008,GBPUSD:.0001,USDJPY:.01,AUDUSD:.0001,USDCAD:.00015,USDCHF:.00015,NZDUSD:.00018,EURGBP:.00012,EURJPY:.015,GBPJPY:.025,AUDJPY:.02,AUDCAD:.0002,AUDCHF:.0002,XAUUSD:.25,BTCUSD:12};
+const CS=s=>isSyn(s)||USIDX[s]?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5,LEV=s=>isSyn(s)||USIDX[s]?100:s=='BTCUSD'?100:500;
+const SPRT={EURUSD:.00008,GBPUSD:.0001,USDJPY:.01,AUDUSD:.0001,USDCAD:.00015,USDCHF:.00015,NZDUSD:.00018,EURGBP:.00012,EURJPY:.015,GBPJPY:.025,AUDJPY:.02,AUDCAD:.0002,AUDCHF:.0002,XAUUSD:.25,BTCUSD:12,NAS100:1.5,US30:3};
 const SPR=s=>SPRT[s]||(isSyn(s)?PIP(s)*10:PIP(s));
 const qUSD=(s,px)=>isSyn(s)||s.endsWith('USD')?1:s.startsWith('USD')?1/px:(QU[s.slice(3)]||1);
-const bUSD=(s,px)=>isSyn(s)?px:s.endsWith('USD')?px:s.startsWith('USD')?1:(QU[s.slice(0,3)]||1);
+const bUSD=(s,px)=>isSyn(s)||USIDX[s]?px:s.endsWith('USD')?px:s.startsWith('USD')?1:(QU[s.slice(0,3)]||1);
 const plv=(p,px)=>(p.side=='buy'?px-p.e:p.e-px)*CS(p.sym)*p.lot*qUSD(p.sym,px);
 const mgn=(sym,lot,px)=>lot*CS(sym)*bUSD(sym,px)/LEV(sym);
 const fm=(n,d=2)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -744,7 +746,7 @@ const FIB=[[0,'#787b86'],[.236,'#f23645'],[.382,'#ff9800'],[.5,'#4caf50'],[.618,
 const fibP=(d,r)=>d.b.p+(d.a.p-d.b.p)*r;
 /* ===== LONG / SHORT POSITION TOOL (TradingView style) ===== */
 const PQU={JPY:1/150,CAD:1/1.38,CHF:1/.88,GBP:1.27,AUD:.65,EUR:1.08,NZD:.6,USD:1};
-const pCS=s=>isSyn(s)?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
+const pCS=s=>isSyn(s)||USIDX[s]?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
 const pQ=(s,px)=>s.endsWith('USD')?1:s.startsWith('USD')?1/px:(PQU[s.slice(3)]||1);
 const LOT=()=>+S.lot>0?+S.lot:.1;
 const RISKP=()=>+S.rp>0?+S.rp:1;
@@ -1217,7 +1219,7 @@ function frk(url){const run=async()=>{for(let n=0;n<5;n++){let r=null;try{r=awai
 const CND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/candle-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@candle-data/'],STM={},STX={};
 function statDec(j){const m=Math.pow(10,j.p);let t=0;return j.c.map(r=>{t+=r[0];const o=r[1];return{time:t,open:o/m,high:(o+r[2])/m,low:(o+r[3])/m,close:(o+r[4])/m}})}
 async function statGet(sym,kind){
- const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^(frx|OTC_)/.test(def.d||''))return null;
  const k=kind+'|'+sym;if(STM[k])return STM[k];if(STX[k]&&Date.now()<STX[k])return null;
  const key='stat|'+k,sv=await dbGet(key);
  if(sv&&sv.c&&sv.c.length&&Date.now()-sv.at<6*36e5)return STM[k]=sv.c;
@@ -1232,7 +1234,7 @@ const MND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/minute-data/
 const mkey=t=>{const d=new Date(t*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 function mset(id,c){const ks=Object.keys(MNM);if(ks.length>=10)delete MNM[ks[0]];return MNM[id]=c}   // at most 10 months in memory: long sessions on old dates stay light
 async function monthGet(sym,k){
- const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^(frx|OTC_)/.test(def.d||''))return null;
  const id=sym+'|'+k;if(MNM[id])return MNM[id];if(MNX[id]&&Date.now()<MNX[id])return null;
  const key='m1|'+id,sv=await dbGet(key),ym=k.split('-').map(Number),old=Date.now()/1e3-Date.UTC(ym[0],ym[1],1)/1e3>4*864e2;
  if(sv&&sv.c&&sv.c.length&&(old||Date.now()-sv.at<6*36e5))return mset(id,sv.c);   // finished months never change: kept on this device for good

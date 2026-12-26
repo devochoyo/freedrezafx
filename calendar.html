@@ -100,7 +100,7 @@ const $ = s => document.querySelector(s);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 const DATA = "https://raw.githubusercontent.com/devochoyo/freedrezafx/calendar-data/calendar.json";
-const PAIRS = "EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURGBP EURJPY EURCHF EURAUD EURCAD EURNZD GBPJPY GBPCHF GBPAUD GBPCAD GBPNZD AUDJPY AUDCHF AUDCAD AUDNZD NZDJPY NZDCHF NZDCAD CADJPY CADCHF CHFJPY XAUUSD BTCUSD".split(" ");
+const PAIRS = "EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURGBP EURJPY EURCHF EURAUD EURCAD EURNZD GBPJPY GBPCHF GBPAUD GBPCAD GBPNZD AUDJPY AUDCHF AUDCAD AUDNZD NZDJPY NZDCHF NZDCAD CADJPY CADCHF CHFJPY XAUUSD BTCUSD NAS100 US30".split(" ");
 const key = d => new Date(d).toLocaleDateString("en-CA");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let events = read("dzfx.cal.data", []), pairs = read("dzfx.cal.pairs", []), today = key(Date.now()), day = today, status = "";
@@ -124,7 +124,7 @@ function render() {
   $("#week").innerHTML = `<button data-move="-7" aria-label="Previous week"><i class="ph ph-caret-left"></i></button>` +
     days.map(d => `<button data-day="${key(d)}" class="${key(d) === day ? "on" : ""} ${key(d) === today ? "now" : ""}">${d.toLocaleDateString([], { weekday: "narrow" })}<b>${d.getDate()}</b></button>`).join("") +
     `<button data-move="7" aria-label="Next week"><i class="ph ph-caret-right"></i></button>`;
-  const wanted = new Set(pairs.flatMap(p => [p.slice(0, 3), p.slice(3)]));
+  const wanted = new Set(pairs.flatMap(p => p === "NAS100" || p === "US30" ? ["USD"] : [p.slice(0, 3), p.slice(3)]));
   const list = events.filter(e => key(e.t) === day && wanted.has(e.c)).sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const next = list.find(e => Date.parse(e.t) > Date.now());
   const empty = !pairs.length ? "Tap + to choose the pairs you want to watch." : !events.length ? "No calendar data yet." : "No medium or high impact news on this day.";
@@ -272,7 +272,7 @@ $("#week").onclick = e => {
 $("#day").onclick = () => { try { $("#date").showPicker() } catch { $("#date").click() } };
 $("#date").onchange = e => { day = e.target.value || today; render() };
 $("#add").onclick = () => {
-  $("#list").innerHTML = PAIRS.map(p => `<label><input type="checkbox" value="${p}"${pairs.includes(p) ? " checked" : ""}>${p.slice(0, 3)}/${p.slice(3)}</label>`).join("");
+  $("#list").innerHTML = PAIRS.map(p => `<label><input type="checkbox" value="${p}"${pairs.includes(p) ? " checked" : ""}>${p === "NAS100" || p === "US30" ? p : p.slice(0, 3) + "/" + p.slice(3)}</label>`).join("");
   $("#pick").showModal();
 };
 $("#cancel").onclick = () => $("#pick").close();

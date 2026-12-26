@@ -351,7 +351,7 @@ const isAg=t=>t=='1W'||t=='1M'||t=='1Y';   // timeframes built from daily candle
 /* TradingView-style forex bars: 2h/4h/8h candles are built from 1h candles and anchored to the 17:00 New York open (22:00 UTC in winter, 21:00 UTC in summer), like TradingView. Deriv's own 4h candles are cut at 00:00/04:00/08:00 UTC, which gives different highs, lows and wicks. Only real forex/metal pairs (frx...) use this; crypto, synthetics and indices keep the exchange grid. */
 const TVAG={'2h':7200,'4h':14400,'8h':28800};
 const TVDAY={'1D':1,'1W':1,'1M':1,'1Y':1};   // daily and longer bars: also anchored to 17:00 New York (week = Sunday 17:00 NY, month/year by trading date)
-const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!((TVAG[t]||TVDAY[t])&&c&&c.d&&/^frx/.test(c.d))};
+const isTV=(t,s)=>{s=s||S.sym;const c=CAT[s];return !!((TVAG[t]||TVDAY[t])&&c&&c.d&&/^(frx|OTC_)/.test(c.d))};
 const isTVD=(t,s)=>!!TVDAY[t]&&isTV(t,s);
 const isBuilt=(t,s)=>isAg(t)||isTV(t,s);   // the chart candles (D) are built from the downloaded candles (RAW)
 const FG=(t,s)=>isTV(t,s)?3600:TF[t];     // granularity that is streamed and synced (1h for every TradingView-style timeframe)
@@ -383,6 +383,8 @@ const fxn=s=>(CN[s.slice(0,3)]||s.slice(0,3))+' / '+(CN[s.slice(3)]||s.slice(3))
 /* The rest of the forex pairs (all majors and crosses, then the common exotics). x:1 = only shown once Deriv confirms it has the pair, see findAV() */
 'AUDNZD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURNZD GBPAUD GBPCAD GBPCHF GBPNZD NZDCAD NZDCHF NZDJPY USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR USDTRY USDHKD USDCNH USDDKK USDCZK USDHUF USDILS USDTHB EURNOK EURSEK EURPLN EURTRY EURDKK EURCZK EURHUF EURZAR GBPNOK GBPSEK GBPPLN GBPZAR AUDPLN AUDSGD NZDSGD SGDJPY ZARJPY NOKJPY SEKJPY'.split(' ').forEach(s=>CAT[s]={n:fxn(s),c:'Forex',d:'frx'+s,x:1});
 CAT.XAUUSD={n:'Gold / U.S. Dollar',c:'Commodities',d:'frxXAUUSD'};CAT.BTCUSD={n:'Bitcoin / U.S. Dollar',c:'Crypto',d:'cryBTCUSD'};
+const USIDX={NAS100:1,US30:1};
+CAT.NAS100={n:'US Tech 100 (Nasdaq)',c:'Indices',d:'OTC_NDX'};CAT.US30={n:'Wall Street 30 (Dow Jones)',c:'Indices',d:'OTC_DJI'};
 for(const k in CIDX.LIST)CAT[k]={n:CIDX.LIST[k].n,c:'Indices',idx:CIDX.LIST[k]};
 /* Deriv synthetic indices: [our ticker, Deriv symbol, name, price decimals]. They trade 24/7. */
 const SYN=[['V10','R_10','Volatility 10 Index',3],['V25','R_25','Volatility 25 Index',3],['V50','R_50','Volatility 50 Index',4],['V75','R_75','Volatility 75 Index',4],['V100','R_100','Volatility 100 Index',2],
@@ -395,8 +397,8 @@ SYN.forEach(([k,d,n,p])=>CAT[k]={n,c:'Synthetic',d,syn:p});
 const isSyn=s=>!!(CAT[s]&&CAT[s].syn!=null);
 /* is this symbol available? an index needs all its pairs (USDSEK has a backup source) */
 const has=(s,set)=>!set?!CAT[s].x:(CAT[s].idx?Object.keys(CAT[s].idx.w).every(p=>p=='USDSEK'||set.has('frx'+p)):set.has(CAT[s].d));
-const PR=s=>isSyn(s)?CAT[s].syn:CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')||s.endsWith('HUF')?3:(s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
-const PIP=s=>isSyn(s)?10**-CAT[s].syn:CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')||s.endsWith('HUF')?.01:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
+const PR=s=>isSyn(s)?CAT[s].syn:CAT[s]&&CAT[s].idx?3:s.endsWith('JPY')||s.endsWith('HUF')?3:(USIDX[s]||s=='XAUUSD'||s=='BTCUSD')?2:5;           // price precision
+const PIP=s=>isSyn(s)?10**-CAT[s].syn:CAT[s]&&CAT[s].idx?.01:s.endsWith('JPY')||s.endsWith('HUF')?.01:USIDX[s]?1:s=='XAUUSD'?.1:s=='BTCUSD'?1:.0001;      // pip size
 /* ===== STORE ===== */
 const cloud=window.CLOUD&&window.CLOUD.uid?window.CLOUD:null;      // the signed-in user (null = cloud sync not set up yet)
 const UP=cloud?'dzfx.'+cloud.uid+'.':'dzfx.';                        // every account keeps its own copy on the device
@@ -495,7 +497,7 @@ function onGrid(a,g){if(!a.length||!g)return a;const ph=a[a.length-1].time%g;ret
 const CND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/candle-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@candle-data/'],STM={},STX={};
 function statDec(j){const m=Math.pow(10,j.p);let t=0;return j.c.map(r=>{t+=r[0];const o=r[1];return{time:t,open:o/m,high:(o+r[2])/m,low:(o+r[3])/m,close:(o+r[4])/m}})}
 async function statGet(sym,kind){
- const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^(frx|OTC_)/.test(def.d||''))return null;
  const k=kind+'|'+sym;if(STM[k])return STM[k];if(STX[k]&&Date.now()<STX[k])return null;
  const key='stat|'+k,sv=await dbGet(key);
  if(sv&&sv.c&&sv.c.length&&Date.now()-sv.at<6*36e5)return STM[k]=sv.c;
@@ -509,7 +511,7 @@ async function statGet(sym,kind){
 const MND=['https://raw.githubusercontent.com/devochoyo/freedrezafx/minute-data/','https://cdn.jsdelivr.net/gh/devochoyo/freedrezafx@minute-data/'],MNM={},MNX={};
 const mkey=t=>{const d=new Date(t*1e3);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
 async function monthGet(sym,k){
- const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^frx/.test(def.d||''))return null;
+ const def=CAT[sym];if(!def||def.idx||def.syn!=null||!/^(frx|OTC_)/.test(def.d||''))return null;
  const id=sym+'|'+k;if(MNM[id])return MNM[id];if(MNX[id]&&Date.now()<MNX[id])return null;
  const key='m1|'+id,sv=await dbGet(key),ym=k.split('-').map(Number),old=Date.now()/1e3-Date.UTC(ym[0],ym[1],1)/1e3>4*864e2;
  if(sv&&sv.c&&sv.c.length&&(old||Date.now()-sv.at<6*36e5))return MNM[id]=sv.c;   // finished months never change: kept on this device for good
@@ -932,7 +934,7 @@ const FIB=[[0,'#787b86'],[.236,'#f23645'],[.382,'#ff9800'],[.5,'#4caf50'],[.618,
 const fibP=(d,r)=>d.b.p+(d.a.p-d.b.p)*r;
 /* ===== LONG / SHORT POSITION TOOL (TradingView style) ===== */
 const PQU={JPY:1/150,CAD:1/1.38,CHF:1/.88,GBP:1.27,AUD:.65,EUR:1.08,NZD:.6,USD:1};
-const pCS=s=>isSyn(s)?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
+const pCS=s=>isSyn(s)||USIDX[s]?1:s=='XAUUSD'?100:s=='BTCUSD'?1:1e5;
 const pQ=(s,px)=>s.endsWith('USD')?1:s.startsWith('USD')?1/px:(PQU[s.slice(3)]||1);
 const LOT=()=>+S.lot>0?+S.lot:.1;
 const CURP=()=>(typeof PX!=='undefined'&&PX)?PX:(D.length?D[D.length-1].close:0);

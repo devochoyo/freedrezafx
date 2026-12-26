@@ -23,14 +23,14 @@ const LONG = (process.env.LONG_PAIRS || "XAUUSD EURUSD GBPUSD GBPJPY").split(/[ 
 const yearsFor = sym => (LONG.includes(sym) ? LONG_YEARS : YEARS);
 const MOCK = process.env.MOCK === "1";
 const ONLY = (process.env.ONLY || "").split(/[ ,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
-const DEFAULT = "XAUUSD EURUSD GBPUSD USDJPY GBPJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY EURGBP AUDJPY";
+const DEFAULT = "XAUUSD NAS100 US30 EURUSD GBPUSD USDJPY GBPJPY AUDUSD USDCAD USDCHF NZDUSD EURJPY EURGBP AUDJPY";
 const PAIRS = ONLY.length ? ONLY : (process.env.PAIRS || DEFAULT).split(/[ ,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const now = () => Math.floor(Date.now() / 1000);
 
 /* same file format as the 1 hour files: {v:2, p:decimals, c:[[seconds since previous row, open, high-open, low-open, close-open], ...]} */
-const decimals = s => (s.endsWith("JPY") || s.endsWith("HUF") || s === "XAUUSD" ? 3 : 5);
+const decimals = s => (s.endsWith("JPY") || s.endsWith("HUF") || s === "XAUUSD" || s === "NAS100" || s === "US30" ? 3 : 5);
 function encode(sym, rows) {
   const p = decimals(sym), m = Math.pow(10, p);
   let prev = 0;
@@ -58,7 +58,7 @@ async function download(sym, fromSec, toSec) {
   for (let n = 0; n < 4 && !rows; n++) {
     try {
       rows = await dk.getHistoricalRates({
-        instrument: sym.toLowerCase(),
+        instrument: ({ NAS100: "usatechidxusd", US30: "usa30idxusd" })[sym] || sym.toLowerCase(),
         dates: { from: new Date(fromSec * 1e3), to: new Date(toSec * 1e3) },
         timeframe: "m1", priceType: "bid", format: "array", volumes: false,
         batchSize: 10, pauseBetweenBatchesMs: 500,

@@ -24,7 +24,7 @@ const MOCK = process.env.MOCK === "1";
 const ONLY = (process.env.ONLY || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
 
 // gold first, then the main pairs, then the rest (same list as the app)
-const PAIRS = ("XAUUSD EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF " +
+const PAIRS = ("XAUUSD NAS100 US30 EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY AUDCAD AUDCHF " +
   "AUDNZD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURNZD GBPAUD GBPCAD GBPCHF GBPNZD NZDCAD NZDCHF NZDJPY " +
   "USDMXN USDNOK USDPLN USDSEK USDSGD USDZAR USDTRY USDHKD USDCNH USDDKK USDCZK USDHUF USDILS USDTHB " +
   "EURNOK EURSEK EURPLN EURTRY EURDKK EURCZK EURHUF EURZAR GBPNOK GBPSEK GBPPLN GBPZAR " +
@@ -49,7 +49,7 @@ const nyOff = t => {
 const dayStart = t => { const o = nyOff(t); return Math.floor((t + o + 25200) / 86400) * 86400 - 25200 - o; };
 
 /* ---- file format: {v:2, p:decimals, c:[[seconds since previous row (first row: the time), open, high-open, low-open, close-open], ...]} all prices are whole numbers ---- */
-const decimals = s => (s.endsWith("JPY") || s.endsWith("HUF") || s === "XAUUSD" ? 3 : 5);
+const decimals = s => (s.endsWith("JPY") || s.endsWith("HUF") || s === "XAUUSD" || s === "NAS100" || s === "US30" ? 3 : 5);
 function encode(sym, rows) {
   const p = decimals(sym), m = Math.pow(10, p);
   let prev = 0;
@@ -88,7 +88,7 @@ async function download(sym, fromSec, toSec) {
     for (let n = 0; n < 4 && !rows; n++) {
       try {
         rows = await dk.getHistoricalRates({
-          instrument: sym.toLowerCase(),
+          instrument: ({ NAS100: "usatechidxusd", US30: "usa30idxusd" })[sym] || sym.toLowerCase(),
           dates: { from: new Date(a * 1e3), to: new Date(b * 1e3) },
           timeframe: "h1",
           priceType: "bid",
