@@ -401,6 +401,7 @@ body.fs #tsh,body.fs #fsf{right:calc(60px + env(safe-area-inset-right))}
   <button class="b" data-tool="fib" aria-label="Fibonacci retracement"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/><path d="M6 19L18 6" stroke-dasharray="2 2.5"/></svg></button>
   <button class="b" data-tool="long" aria-label="Long position plan"><i class="ph ph-arrow-circle-up up"></i></button>
   <button class="b" data-tool="short" aria-label="Short position plan"><i class="ph ph-arrow-circle-down dn"></i></button>
+  <button class="b" id="bLine" aria-label="Line chart" title="Line chart: show price as a line"><i class="ph ph-chart-line"></i></button>
   <button class="b" id="bBos" aria-label="Auto break of structure (BOS)" style="font:700 10px Inter,system-ui,sans-serif">BOS</button>
   <button class="b" id="bMs" aria-label="Market structure (HH, HL, LH, LL and CHoCH)" title="Market structure (HH, HL, LH, LL and CHoCH)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-9 5 6 4-8 4 5"/></svg></button>
   <button class="b" id="bSes" aria-label="Trading sessions (Asia, London, New York)" title="Trading sessions (Asia, London, New York)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
@@ -685,8 +686,19 @@ if(TVC){const sd=ser.setData.bind(ser),up=ser.update.bind(ser),col=c=>{if(TVC&&c
   if(n&&TVD[n-1].time==x.time)TVD[n-1]=x;else if(!n||x.time>TVD[n-1].time)TVD.push(x);
   else{let lo=0,hi=n-1;while(lo<=hi){const m=lo+hi>>1;if(TVD[m].time<x.time)lo=m+1;else if(TVD[m].time>x.time)hi=m-1;else{TVD[m]=x;break}}}
   col(x)}}
-function tvOff(){TVC=false;try{ser.applyOptions(CLASSIC)}catch(e){}}
-function tvDraw(t){if(!TVC)return;try{t.useBitmapCoordinateSpace(sc=>{
+function tvOff(){TVC=false;try{ser.applyOptions(CLASSIC);if(LINE)lineUI()}catch(e){}}
+/* line chart: a line through the closing prices, shown in place of the candles */
+let LINE=false;try{LINE=localStorage.getItem('dzfx.line')==='1'}catch(e){}
+const lser=chart.addLineSeries({color:'#2962ff',lineWidth:2,visible:LINE,priceLineVisible:false,lastValueVisible:false,autoscaleInfoProvider:()=>null});
+{const sd=ser.setData.bind(ser),up=ser.update.bind(ser),pt=c=>c.close==null?{time:c.time}:{time:c.time,value:c.close};
+ ser.setData=d=>{sd(d);lser.setData(d.map(pt))};
+ ser.update=x=>{up(x);lser.update(pt(x))}}
+function lineUI(){const hide={upColor:CLR,downColor:CLR,wickUpColor:CLR,wickDownColor:CLR,borderVisible:false},c=TVD[TVD.length-1],col=c&&c.close<c.open?CDN:CUP;
+ ser.applyOptions(LINE?{...hide,priceLineColor:'#2962ff'}:TVC?{...hide,priceLineColor:col}:CLASSIC);
+ lser.applyOptions({visible:LINE});$('#bLine').classList.toggle('on',LINE)}
+lineUI();
+$('#bLine').onclick=()=>{LINE=!LINE;try{localStorage.setItem('dzfx.line',LINE?'1':'0')}catch(e){}lineUI()};
+function tvDraw(t){if(!TVC||LINE)return;try{t.useBitmapCoordinateSpace(sc=>{
  const g=sc.context,hr=sc.horizontalPixelRatio,vr=sc.verticalPixelRatio,n=TVD.length,r=ts.getVisibleLogicalRange();if(!n||!r)return;
  const a=Math.max(0,Math.floor(r.from)-1),b=Math.min(n-1,Math.ceil(r.to)+1);if(b<a)return;
  const xa=ts.logicalToCoordinate(a),xb=ts.logicalToCoordinate(a+1);if(xa==null||xb==null)return;
