@@ -286,6 +286,20 @@ $("#save").onclick = () => {
 };
 $("#done").onclick = () => $("#ok").close();
 
+if (window.parent !== window) {
+  $("#bnav").onclick = e => {
+    const a = e.target.closest("a");
+    if (!a) return;
+    e.preventDefault();
+    const tab = a.getAttribute("href").split("#")[1];
+    if (tab) parent.postMessage({ tab }, location.origin);
+  };
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || e.data !== "cal-show") return;
+    document.documentElement.classList.toggle("light", read("dzfx.s", {}).theme === "light");
+    load();
+  });
+}
 fill();
 render();
 load();

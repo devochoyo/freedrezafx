@@ -1342,7 +1342,17 @@ function tab(t){['wl','ch','tr','st','ck'].forEach(x=>document.body.classList.re
  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='tr')rTR();if(t=='ck')rCK()}
 $$('[data-t]').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 $('#bTr').onclick=()=>tab('tr');
-$('#nCal').onclick=()=>location.href='calendar.html';
+let calFrame=null;
+const calHide=()=>{if(calFrame)calFrame.style.display='none'};
+$('#nCal').onclick=()=>{
+ if(!calFrame){calFrame=document.createElement('iframe');calFrame.src='calendar.html';calFrame.title='Economic calendar';
+  calFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:40';document.body.appendChild(calFrame)}
+ else{calFrame.style.display='block';calFrame.contentWindow.postMessage('cal-show',location.origin)}
+ history.pushState({cal:1},'')};
+addEventListener('popstate',e=>{if(!(e.state&&e.state.cal))calHide()});
+addEventListener('message',e=>{if(e.origin!==location.origin||!calFrame||e.source!==calFrame.contentWindow)return;
+ const t=e.data&&e.data.tab;if(!['wl','ch','ck'].includes(t))return;
+ calHide();tab(t);if(history.state&&history.state.cal)history.back()});
 setTimeout(()=>{const h=location.hash.slice(1);if(isMob()&&['wl','ch','ck'].includes(h))tab(h)},0);   // the calendar page's bottom bar opens the right tab
 /* ===== TRADING CHECKLIST (every trader writes their own plan; tick each step; it starts fresh every new day, or tap Reset for the next trade) ===== */
 let CK=ls.g('ck',{d:'',c:[]}),CKE=null;   // CKE: the plan while you are editing it (null = not editing)
@@ -1699,4 +1709,5 @@ conn();
 (function next(){if(window.LightweightCharts)return window.__ready('lib');
  if(i>=U.length){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:grid;place-items:center;background:#131722;color:#fff;z-index:99;text-align:center;padding:20px;font:600 15px sans-serif">Could not load the chart library.<br>Check your internet connection, then reload.</div>');return}
  const t=document.createElement('script');t.src=U[i++];t.onload=next;t.onerror=next;document.head.appendChild(t)})()})();
-</script></body></html>
+</script><script src="pull.js" defer></script>
+</body></html>
