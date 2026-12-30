@@ -148,7 +148,7 @@ const BLS = {
 const actuals = read("dzfx.cal.actuals", {});
 const id = e => e.c + "|" + e.n + "|" + Date.parse(e.t);
 const clean = s => String(s).toLowerCase().replace(/[^a-z0-9/]/g, "");
-const pending = e => !e.a && (e.f || e.p) && Date.parse(e.t) < Date.now() - 6e4 && Date.parse(e.t) > Date.now() - 14 * 864e5;
+const pending = e => !e.a && (e.f || e.p) && Date.parse(e.t) < Date.now() - 6e4 && Date.parse(e.t) > Date.now() - 21 * 864e5;
 const fill = () => events.forEach(e => { if (actuals[id(e)]) e.a = actuals[id(e)] });
 let checked = 0;
 
@@ -173,8 +173,21 @@ const words = s => String(s).toLowerCase()
   .replace(/\((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|q[1-4])\)/g, " ")
   .replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w && !STOP.has(w)).map(w => ALIAS[w] || w);
 
+// releases the actuals source calls by a different name
+const SAME = {
+  "Core PCE Price Index m/m": "Core Personal Consumption Expenditures Price Index m/m",
+  "Core Retail Sales m/m": "Retail Sales ex Autos m/m",
+  "Official Bank Rate": "BoE Interest Rate Decision",
+  "BOJ Policy Rate": "BoJ Interest Rate Decision",
+  "Philly Fed Manufacturing Index": "Philadelphia Fed Manufacturing Survey",
+  "Revised UoM Consumer Sentiment": "Michigan Consumer Sentiment Index",
+  "Revised UoM Inflation Expectations": "UoM 1-year Consumer Inflation Expectations",
+  "Final GDP q/q": "Gross Domestic Product Annualized",
+  "Final GDP Price Index q/q": "Gross Domestic Product Price Index",
+  "Tokyo Core CPI y/y": "Tokyo CPI ex Fresh Food y/y"
+};
 function match(e, rows) {
-  const t = Date.parse(e.t), fw = words(e.n), adj = fw.find(w => ADJ[w]), need = fw.filter(w => !ADJ[w]);
+  const t = Date.parse(e.t), fw = words(SAME[e.n] || e.n), adj = fw.find(w => ADJ[w]), need = fw.filter(w => !ADJ[w]);
   const found = [];
   for (const r of rows) {
     if (r.c !== e.c || Math.abs(r.t - t) > 90 * 6e4) continue;
