@@ -26,3 +26,9 @@ if (missing.length) {
 
 fs.writeFileSync("config.js", "export const firebaseConfig = " + JSON.stringify(config, null, 2) + ";\n");
 console.log("config.js written from environment variables");
+
+// trade.html is always a fresh copy of the chart page plus trade.js
+const page = fs.readFileSync("index.html", "utf8"), tag = '<script src="trade.js" defer></script>\n';
+const at = page.lastIndexOf("</body>");
+fs.writeFileSync("trade.html", at < 0 ? page + tag : page.slice(0, at) + tag + page.slice(at));
+console.log("trade.html written");

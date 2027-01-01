@@ -81,6 +81,8 @@ if (configured) {
       callback(user);
     });
 
+  cloud.idToken = () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(""));
+
   // ----- saving -----
   // Four small documents per user:  users/{uid}/data/s (settings), dr (drawings), tr (trade log), pt (paper trade)
   // Each one holds a single text field "json".
