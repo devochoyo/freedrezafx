@@ -1281,6 +1281,9 @@ addEventListener('pointerup',e=>{mouseV=null;LK(0);touches.delete(e.pointerId);i
 addEventListener('pointercancel',e=>{LK(0);touches.delete(e.pointerId);pan=null;if(drag){drag=null;save()}});
 cvEl.addEventListener('wheel',()=>{UM=1},{passive:true});
 cvEl.addEventListener('contextmenu',e=>{if(tool||drag)e.preventDefault()});
+/* what trade.js (live trading, trade.html only) may use from the chart */
+window.TRADE={cvEl,P,near,list:L_,get tool(){return tool},get sym(){return S.sym},
+ release(d){if(drag&&drag.d===d){Object.assign(d,drag.o);drag=null;LK(0);save()}}};
 cvEl.addEventListener('dblclick',()=>{if(SEL&&SEL.sl==null)$('#fbT').focus()});
 function setTool(t){tool=t||null;if(!t)tmp=null;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==(tool||'')));cvEl.style.cursor=tool||R.pick?'crosshair':''}
 /* ===== REPLAY ===== */

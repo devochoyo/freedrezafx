@@ -1,4 +1,4 @@
-// Live trading layer for trade.html. Uses the chart's own globals (S, L_, near, P, cvEl).
+// Live trading layer for trade.html. Reaches the chart only through window.TRADE (set in index.html).
 (async () => {
   const cloud = (await import('./cloud.js')).default, cfg = await import('./config.js'), API = cfg.tradeApi || 'https://drezafx.ochoyomoses.workers.dev';
   const el = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; };
@@ -13,24 +13,37 @@
   const tone = v => v < 0 ? 'dn' : 'up';
 
   document.head.append(el(`<style>
-  #tdp,#tdm{user-select:text;overflow-wrap:anywhere;position:fixed;inset:0;z-index:60;display:none;background:var(--bg,#131722);color:var(--tx,#d1d4dc);overflow:auto}
-  body.light #tdp,body.light #tdm .box{background:#fff;color:#131722}
-  #tdp{bottom:calc(56px + env(safe-area-inset-bottom));padding:calc(12px + env(safe-area-inset-top)) 14px 20px}
+  #tdp,#tdm{position:fixed;inset:0;display:none;color:var(--tx,#d1d4dc);user-select:text;overflow-wrap:anywhere}
+  #tdp{z-index:60;background:var(--bg,#131722);overflow-y:auto;overscroll-behavior:contain}
   #tdm{z-index:70;background:#0008;align-items:flex-end;justify-content:center}
-  #tdm .box{background:var(--bg,#131722);width:100%;max-width:420px;max-height:92%;overflow:auto;padding:16px;border-radius:14px 14px 0 0}
-  .td input:not([type=checkbox]){width:100%;box-sizing:border-box;height:42px;padding:0 10px;margin:4px 0 10px;font-size:16px;background:transparent;color:inherit;border:1px solid var(--bd,#2a2e39);border-radius:8px}
-  .td button{min-height:38px;padding:0 14px;border:1px solid var(--bd,#2a2e39);border-radius:8px}
-  .td .go{width:100%;background:#2962ff;color:#fff;border:0;height:46px;margin-top:8px}.td .go:disabled{opacity:.4}
-  .td .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd,#2a2e39)}
+  #tdm .box{background:var(--bg,#131722);box-sizing:border-box;width:100%;max-width:420px;max-height:92%;overflow-y:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0}
+  body.light #tdp,body.light #tdm .box,body.light #tdp .tdtop{background:#fff;color:#131722}
+  @media(max-width:767px){#tdp{bottom:calc(56px + env(safe-area-inset-bottom))}}
+  .td h3{margin:0 0 10px;font-size:18px}
+  .td label{display:block;font-size:13px;opacity:.85}
+  .td input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;height:44px;padding:0 10px;margin:4px 0 10px;font-size:16px;background:transparent;color:inherit;border:1px solid var(--bd,#2a2e39);border-radius:8px}
+  .td button{min-height:40px;padding:0 14px;border:1px solid var(--bd,#2a2e39);border-radius:8px;font-size:14px}
+  .td .go{width:100%;background:#2962ff;color:#fff;border:0;height:48px;margin:10px 0 8px;font-weight:600}.td .go:disabled{opacity:.4}
+  .td .wide{width:100%}
+  .tdwrap{max-width:560px;margin:0 auto;padding:0 12px 24px}
+  .tdtop{position:sticky;top:0;z-index:1;background:var(--bg,#131722);padding:calc(10px + env(safe-area-inset-top)) 0 10px}
+  .tdbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.tdbar b{font-size:20px}
+  .tdtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tdtabs button.sel{background:#2962ff;border-color:#2962ff;color:#fff}
+  .tdsum{padding:8px 0;border-bottom:1px solid var(--bd,#2a2e39)}
+  .tdc{border:1px solid var(--bd,#2a2e39);border-radius:12px;padding:12px;margin-bottom:10px}
+  .tdl{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .tdg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .tdg small,.td .mut{display:block;opacity:.65;font-size:12px}.tdg span{font-size:14px}
+  .tdacts{display:flex;gap:8px;margin-top:12px}.tdacts button{flex:1}
   .td .up{color:#26a69a}.td .dn{color:#f6465d}
   #tdf{position:fixed;right:16px;bottom:16px;z-index:55;background:#2962ff;color:#fff;border-radius:22px;padding:10px 18px}
-  @media(max-width:900px){#tdf{display:none}}</style>`));
+  @media(max-width:767px){#tdf{display:none}}</style>`));
   const pane = el('<section id="tdp" class="td"></section>'), modal = el('<div id="tdm" class="td"><div class="box"></div></div>'), box = modal.firstChild;
   document.body.append(pane, modal);
-  let timer = 0;
+  let timer = 0, openedAt = 0;
   const closeModal = () => { modal.style.display = 'none'; clearInterval(timer); };
-  const openModal = html => { closeModal(); box.innerHTML = html; modal.style.display = 'flex'; };
-  modal.onclick = e => { if (e.target === modal || e.target.dataset.x !== undefined) closeModal(); };
+  const openModal = html => { closeModal(); box.innerHTML = html; modal.style.display = 'flex'; openedAt = Date.now(); };
+  modal.onclick = e => { if ((e.target === modal && Date.now() - openedAt > 600) || e.target.dataset.x !== undefined) closeModal(); };
 
   function connectForm() {
     openModal(`<h3>Connect MT5 account</h3><label>Server<input id="cS" placeholder="Exactly as shown in MT5" autocapitalize="none"></label>
@@ -59,46 +72,78 @@
     return true;
   }
 
-  let view = 'open', busy = false, editing = false;
-  async function book() {
-    if (pane.style.display !== 'block' || busy || editing) return; busy = true;
-    const head = `<div class="row"><b>Trades</b><span><button data-a="open">Current</button> <button data-a="hist">History</button></span></div>`;
-    try {
-      if (!await ready(h => pane.innerHTML = head + h)) return;
-      if (view === 'hist') {
-        const d = (await call('history')).filter(x => x.symbol).reverse();
-        pane.innerHTML = head + (d.map(x => { const net = (x.profit || 0) + (x.swap || 0) + (x.commission || 0);
-          return `<div class="row"><span>${esc(x.symbol)} ${esc((x.type || '').replace('DEAL_TYPE_', '').toLowerCase())} ${x.volume}<br><small>${new Date(x.time).toLocaleString()} at ${x.price}</small></span><b class="${tone(net)}">${net.toFixed(2)}</b></div>`; }).join('') || '<p>No trades in the last 30 days.</p>');
-      } else {
-        const { info: i, positions: p, orders: o } = await call('book'), fl = i.equity - i.balance;
-        pane.innerHTML = head + `<div class="row"><span>Balance ${money(i.balance, i.currency)}<br>Equity ${money(i.equity, i.currency)}</span><b class="${tone(fl)}">${money(fl, i.currency)}</b></div>` +
-          p.map(x => `<div class="row"><span>${esc(x.symbol)} ${x.type.endsWith('BUY') ? 'buy' : 'sell'} ${x.volume}<br><small>${x.openPrice} now ${x.currentPrice}<br>SL ${x.stopLoss || 'none'} TP ${x.takeProfit || 'none'}</small></span><span><b class="${tone(x.profit)}">${x.profit.toFixed(2)}</b><br><button data-a="edit" data-id="${esc(x.id)}" data-sl="${x.stopLoss || ''}" data-tp="${x.takeProfit || ''}">Edit</button> <button data-a="close" data-id="${esc(x.id)}">Close</button></span></div>`).join('') +
-          o.map(x => `<div class="row"><span>${esc(x.symbol)} ${esc(x.type.replace('ORDER_TYPE_', '').replace(/_/g, ' ').toLowerCase())} ${x.currentVolume}<br><small>at ${x.openPrice}</small></span><button data-a="cancel" data-id="${esc(x.id)}">Cancel</button></div>`).join('') +
-          (p.length || o.length ? '' : '<p>No open trades or pending orders.</p>') + '<button data-a="remove">Remove account</button>';
-      }
-    } catch (e) { pane.innerHTML = head + `<p class="dn">${esc(e.message)}</p><button data-a="connect">Connect account</button>`; }
-    finally { busy = false; }
+  let view = 'open', busy = false, again = false, hold2 = 0, shown = '';
+  const head = () => `<div class="tdtop"><div class="tdbar"><b>Trades</b><button data-a="shut" aria-label="Close">✕</button></div>
+    <div class="tdtabs"><button data-a="open" class="${view === 'open' ? 'sel' : ''}">Current</button><button data-a="hist" class="${view === 'hist' ? 'sel' : ''}">History</button></div></div>`;
+  function paint(body) {
+    const h = `<div class="tdwrap">${head()}${body}</div>`;
+    if (h !== shown) { shown = h; pane.innerHTML = h; }
   }
+  const cell = (k, v) => `<span><small>${k}</small>${v}</span>`;
+  const side = t => t.endsWith('BUY') ? 'Buy' : 'Sell';
+  const removeBtn = '<button class="wide dn" data-a="remove">Remove account</button>';
+
+  function historyHtml(deals) {
+    const total = {};
+    deals.forEach(x => total[x.positionId] = (total[x.positionId] || 0) + (x.profit || 0) + (x.swap || 0) + (x.commission || 0));
+    const closed = deals.filter(x => x.symbol && x.entryType !== 'DEAL_ENTRY_IN').reverse(), seen = new Set();
+    return closed.filter(x => !seen.has(x.positionId) && seen.add(x.positionId)).map(x => {
+      const net = total[x.positionId], was = (x.type || '').endsWith('SELL') ? 'Buy' : 'Sell';
+      return `<div class="tdc"><div class="tdl"><b>${esc(x.symbol)} · ${was} ${x.volume}</b><b class="${tone(net)}">${net.toFixed(2)}</b></div>
+        <span class="mut">Closed at ${x.price} · ${new Date(x.time).toLocaleString()}</span></div>`;
+    }).join('') || '<p>No closed trades in the last 30 days.</p>';
+  }
+
+  function openHtml({ info: i, positions: p, orders: o }) {
+    const fl = i.equity - i.balance;
+    return `<div class="tdc"><div class="tdg">${cell('Balance', money(i.balance, i.currency))}${cell('Equity', money(i.equity, i.currency))}${cell('Floating', `<b class="${tone(fl)}">${money(fl, i.currency)}</b>`)}</div></div>` +
+      p.map(x => `<div class="tdc"><div class="tdl"><b>${esc(x.symbol)} · ${side(x.type)} ${x.volume}</b><b class="${tone(x.profit)}">${x.profit.toFixed(2)}</b></div>
+        <div class="tdg">${cell('Entry', x.openPrice)}${cell('Now', x.currentPrice)}${cell('Stop loss', x.stopLoss || 'none')}${cell('Take profit', x.takeProfit || 'none')}</div>
+        <div class="tdacts"><button data-a="edit" data-id="${esc(x.id)}" data-sl="${x.stopLoss || ''}" data-tp="${x.takeProfit || ''}">Edit</button><button data-a="close" data-id="${esc(x.id)}">Close trade</button></div></div>`).join('') +
+      o.map(x => `<div class="tdc"><div class="tdl"><b>${esc(x.symbol)} · ${esc(x.type.replace('ORDER_TYPE_', '').replace(/_/g, ' ').toLowerCase())} ${x.currentVolume}</b><span class="mut">pending</span></div>
+        <div class="tdg">${cell('Price', x.openPrice)}${cell('Stop loss', x.stopLoss || 'none')}</div>
+        <div class="tdacts"><button data-a="cancel" data-id="${esc(x.id)}">Cancel order</button></div></div>`).join('') +
+      (p.length || o.length ? '' : '<p>No open trades or pending orders.</p>') + removeBtn;
+  }
+
+  async function book() {
+    if (pane.style.display !== 'block' || Date.now() < hold2) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    const want = view;
+    try {
+      let note = '';
+      const ok = await ready(h => note = h);
+      const data = ok && await call(want === 'hist' ? 'history' : 'book');
+      // drop the answer if the person switched tabs or is confirming a button
+      if (want === view && Date.now() >= hold2) paint(!ok ? `<div class="tdc">${note}</div>` : want === 'hist' ? historyHtml(data) : openHtml(data));
+    } catch (e) { paint(`<div class="tdc"><p class="dn">${esc(e.message)}</p><button class="wide" data-a="retry">Try again</button></div>`); }
+    finally { busy = false; if (again) { again = false; book(); } }
+  }
+
   pane.onclick = async e => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, id = b.dataset.id;
     try {
-      if (a === 'open' || a === 'hist') view = a;
+      if (a === 'shut') { show(false); return q('#nav [data-t="ch"]').click(); }
+      if (a === 'open' || a === 'hist') { view = a; hold2 = 0; paint('<p>Loading…</p>'); }
       else if (a === 'connect') return connectForm();
       else if (a === 'edit') {
-        editing = true;
-        openModal(`<h3>Change stop and target</h3><label>Stop loss<input id="eS" type="number" step="any" value="${b.dataset.sl}"></label><label>Take profit<input id="eT" type="number" step="any" value="${b.dataset.tp}"></label><div id="eE" class="dn"></div><button class="go" id="eGo">Save</button><button data-x>Cancel</button>`);
-        q('#eGo', box).onclick = async () => { try { await call('modify', { id, sl: q('#eS', box).value, tp: q('#eT', box).value }); closeModal(); editing = false; book(); } catch (x) { q('#eE', box).textContent = x.message; } };
-        editing = false; return;
-      } else {
-        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again'; editing = true; setTimeout(() => editing = false, 3000); return; }
-        b.disabled = true; editing = false; await call(a, { id });
+        openModal(`<h3>Change stop and target</h3><label>Stop loss<input id="eS" type="number" step="any" value="${b.dataset.sl}"></label><label>Take profit<input id="eT" type="number" step="any" value="${b.dataset.tp}"></label><div id="eE" class="dn"></div><button class="go" id="eGo">Save</button><button class="wide" data-x>Cancel</button>`);
+        q('#eGo', box).onclick = async () => { try { await call('modify', { id, sl: q('#eS', box).value, tp: q('#eT', box).value }); closeModal(); book(); } catch (x) { q('#eE', box).textContent = x.message; } };
+        return;
+      } else if (a !== 'retry') {
+        if (b.dataset.sure !== '1') {
+          const label = b.textContent; b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; hold2 = Date.now() + 3000;
+          setTimeout(() => { b.dataset.sure = ''; b.textContent = label; }, 3000); return;
+        }
+        b.disabled = true; hold2 = 0; shown = ''; await call(a, { id });
       }
       book();
-    } catch (x) { alert(x.message); }
+    } catch (x) { shown = ''; alert(x.message); book(); }
   };
   setInterval(book, 4000);
 
-  const show = on => { pane.style.display = on ? 'block' : 'none'; if (on) { pane.innerHTML = 'Loading…'; book(); }
+  const show = on => { pane.style.display = on ? 'block' : 'none'; if (on) { shown = ''; paint('<p>Loading…</p>'); book(); }
     document.querySelectorAll('#nav button').forEach(b => { if (on) b.classList.toggle('on', b.id === 'nTd'); }); };
   const nav = q('#nav'), nb = el('<button id="nTd"><i class="ph ph-currency-dollar"></i>Trades</button>');
   nav.insertBefore(nb, q('[data-t="ck"]', nav));
@@ -106,7 +151,7 @@
   const fab = el('<button id="tdf">Trades</button>'); document.body.append(fab); fab.onclick = () => show(pane.style.display !== 'block');
 
   function ticket(d) {
-    const buy = d.k === 'long', sym = S.sym;
+    const buy = d.k === 'long', sym = T.sym;
     openModal(`<h3>${buy ? 'Buy' : 'Sell'} ${esc(sym)}</h3><div id="oB">Getting your broker's price…</div>
       <label>Entry<input id="oE" type="number" step="any" value="${d.a.p}"></label><label>Stop loss<input id="oS" type="number" step="any" value="${d.sl}"></label>
       <label>Take profit<input id="oT" type="number" step="any" value="${d.tp}"></label><label>Risk (% of equity)<input id="oR" type="number" step="0.1" min="0.1" value="${+localStorage.getItem('tdRisk') || 1}"></label>
@@ -127,7 +172,7 @@
       else if (!(vol >= spec.minVolume)) err = `Risk is too small for the smallest lot (${spec.minVolume}).`;
       const kind = instant ? 'Market' : (buy ? 'Buy ' : 'Sell ') + ((buy ? entry < now : entry > now) ? 'limit' : 'stop');
       q('#oB', box).innerHTML = `<small>${esc(Q.symbol)} at your broker: bid ${price.bid}, ask ${price.ask}</small>`;
-      q('#oC', box).innerHTML = err ? '' : `<div class="row"><span>${kind}, lot size</span><b>${vol}</b></div><div class="row"><span>Loss at stop</span><b class="dn">${money(vol * one, info.currency)}</b></div><div class="row"><span>Profit at target</span><b class="up">${tp ? money(vol * per(tp, price.profitTickValue), info.currency) : 'no target'}</b></div>`;
+      q('#oC', box).innerHTML = err ? '' : `<div class="tdl tdsum"><span>${kind}, lot size</span><b>${vol}</b></div><div class="tdl tdsum"><span>Loss at stop</span><b class="dn">${money(vol * one, info.currency)}</b></div><div class="tdl tdsum"><span>Profit at target</span><b class="up">${tp ? money(vol * per(tp, price.profitTickValue), info.currency) : 'no target'}</b></div>`;
       q('#oM', box).textContent = err; go.disabled = !!err; go.textContent = `Place ${kind.toLowerCase()} order`;
       o = { id, symbol: sym, side: buy ? 'buy' : 'sell', instant, entry, sl, tp, volume: vol };
     }
@@ -147,14 +192,23 @@
     refresh(); timer = setInterval(refresh, 3000);
   }
 
-  // Long press on a long/short drawing opens the ticket
+  // Long press on a long/short drawing opens the ticket.
+  // Capture phase: the chart stops the event on drawings, so a normal listener never hears it.
+  // the chart starts after sign-in and its library have loaded, so wait for it
+  while (!window.TRADE) await new Promise(r => setTimeout(r, 200));
+  const T = window.TRADE, cvEl = T.cvEl;
   let hold = 0, x0 = 0, y0 = 0;
   const stop = () => clearTimeout(hold);
   cvEl.addEventListener('pointerdown', e => {
-    stop(); if (e.button > 0 || tool) return; const p = P(e); x0 = e.clientX; y0 = e.clientY;
-    const d = [...L_()].reverse().find(d => (d.k === 'long' || d.k === 'short') && near(d, p.x, p.y));
-    if (d) hold = setTimeout(() => { drag = null; if (navigator.vibrate) navigator.vibrate(12); ticket(d); }, 550);
-  });
-  addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
-  addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+    stop(); if (e.button > 0 || T.tool || e.isPrimary === false) return;
+    const p = T.P(e); x0 = e.clientX; y0 = e.clientY;
+    const d = [...T.list()].reverse().find(d => (d.k === 'long' || d.k === 'short') && T.near(d, p.x, p.y));
+    if (d) hold = setTimeout(() => {
+      T.release(d);
+      if (navigator.vibrate) navigator.vibrate(12); ticket(d);
+    }, 500);
+  }, true);
+  cvEl.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 12) stop(); }, true);
+  addEventListener('pointerup', stop, true); addEventListener('pointercancel', stop, true);
 })();
