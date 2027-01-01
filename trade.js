@@ -36,6 +36,10 @@
   .tdg small,.td .mut{display:block;opacity:.65;font-size:12px}.tdg span{font-size:14px}
   .tdacts{display:flex;gap:8px;margin-top:12px}.tdacts button{flex:1}
   .td .up{color:#26a69a}.td .dn{color:#f6465d}
+  .tdbar .tdsrv{margin-left:auto;margin-right:8px;display:flex;align-items:center;gap:6px}
+  .tdsrv i{font-size:20px}.tdsrv s{width:10px;height:10px;border-radius:50%;background:#787b86}
+  .tdsrv.on s{background:#26a69a}.tdsrv.starting s{background:#f0b90b;animation:tdb 1s steps(2,start) infinite}
+  @keyframes tdb{to{visibility:hidden}}
   #tdf{position:fixed;right:16px;bottom:16px;z-index:55;background:#2962ff;color:#fff;border-radius:22px;padding:10px 18px}
   @media(max-width:767px){#tdf{display:none}}</style>`));
   const pane = el('<section id="tdp" class="td"></section>'), modal = el('<div id="tdm" class="td"><div class="box"></div></div>'), box = modal.firstChild;
@@ -65,15 +69,16 @@
   async function ready(say) {
     const s = await call('status');
     if (!s.linked) { say('<p>No account connected.</p><button class="go" data-a="connect">Connect account</button>'); return false; }
-    if (s.state !== 'DEPLOYED' || s.connection !== 'CONNECTED') {
-      if (s.state === 'UNDEPLOYED') await call('start', {});
-      say(`<p>Starting your account (${esc(s.state)}, ${esc(s.connection)}). Please wait.</p><button data-a="remove">Remove account</button>`); return false;
+    srv = s.state === 'DEPLOYED' && s.connection === 'CONNECTED' ? 'on' : s.state === 'DEPLOYED' || s.state === 'DEPLOYING' ? 'starting' : 'off';
+    if (srv !== 'on') {
+      say(srv === 'starting' ? '<p>Starting your server. Please wait.</p>' : '<p>Your server is off.</p><button class="go" data-a="start">Start server</button>');
+      return false;
     }
     return true;
   }
 
-  let view = 'open', busy = false, again = false, hold2 = 0, shown = '';
-  const head = () => `<div class="tdtop"><div class="tdbar"><b>Trades</b><button data-a="shut" aria-label="Close">✕</button></div>
+  let view = 'open', busy = false, again = false, hold2 = 0, shown = '', srv = 'off';
+  const head = () => `<div class="tdtop"><div class="tdbar"><b>Trades</b><button class="tdsrv ${srv}" data-a="server" aria-label="Server ${srv}"><i class="ph ph-hard-drives"></i><s></s></button><button data-a="shut" aria-label="Close">✕</button></div>
     <div class="tdtabs"><button data-a="open" class="${view === 'open' ? 'sel' : ''}">Current</button><button data-a="hist" class="${view === 'hist' ? 'sel' : ''}">History</button></div></div>`;
   function paint(body) {
     const h = `<div class="tdwrap">${head()}${body}</div>`;
@@ -127,6 +132,15 @@
       if (a === 'shut') { show(false); return q('#nav [data-t="ch"]').click(); }
       if (a === 'open' || a === 'hist') { view = a; hold2 = 0; paint('<p>Loading…</p>'); }
       else if (a === 'connect') return connectForm();
+      else if (a === 'start') { await call('start', {}); srv = 'starting'; }
+      else if (a === 'server') {
+        if (srv === 'off') { await call('start', {}); srv = 'starting'; }
+        else {
+          openModal(`<h3>Stop the server?</h3><p>Your trades, stop loss and take profit stay with your broker.</p><button class="go" id="sGo">Stop server</button><button class="wide" data-x>Cancel</button>`);
+          q('#sGo', box).onclick = async () => { try { await call('stop', {}); srv = 'off'; closeModal(); book(); } catch (x) { closeModal(); alert(x.message); } };
+          return;
+        }
+      }
       else if (a === 'edit') {
         openModal(`<h3>Change stop and target</h3><label>Stop loss<input id="eS" type="number" step="any" value="${b.dataset.sl}"></label><label>Take profit<input id="eT" type="number" step="any" value="${b.dataset.tp}"></label><div id="eE" class="dn"></div><button class="go" id="eGo">Save</button><button class="wide" data-x>Cancel</button>`);
         q('#eGo', box).onclick = async () => { try { await call('modify', { id, sl: q('#eS', box).value, tp: q('#eT', box).value }); closeModal(); book(); } catch (x) { q('#eE', box).textContent = x.message; } };
@@ -178,12 +192,12 @@
     }
     async function refresh() {
       if (loading || sent) return; loading = true;
-      try { if (await ready(h => q('#oB', box).innerHTML = h)) { Q = await call('quote?symbol=' + encodeURIComponent(sym)); calc(); } }
+      try { if (await ready(h => q('#oB', box).innerHTML = h)) { Q = await call('quote?symbol=' + encodeURIComponent(sym)); calc(); } else { Q = null; q('#oC', box).innerHTML = ''; q('#oGo', box).disabled = true; } }
       catch (e) { Q = null; q('#oGo', box).disabled = true; q('#oB', box).innerHTML = `<p class="dn">${esc(e.message)}</p>`; }
       loading = false;
     }
     box.oninput = () => { localStorage.setItem('tdRisk', q('#oR', box).value); calc(); };
-    q('#oB', box).onclick = e => { if (e.target.dataset.a === 'connect') connectForm(); };
+    q('#oB', box).onclick = e => { const a = e.target.dataset.a; if (a === 'connect') connectForm(); if (a === 'start') call('start', {}).then(refresh, x => alert(x.message)); };
     q('#oGo', box).onclick = async () => {
       calc(); if (!o || q('#oGo', box).disabled) return; sent = true; q('#oGo', box).disabled = true; q('#oM', box).textContent = 'Sending…';
       try { await call('order', o); closeModal(); view = 'open'; show(true); }
